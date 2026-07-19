@@ -1,0 +1,4432 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Education Game</title>
+<style>
+
+/* ===== ฟอนต์รวมหน้า ===== */
+/* ฟอนต์ตามเกมบึง: image/Sarabun-Bold.woff2 / .ttf */
+@font-face{
+  font-family: 'Sarabun-Bold';
+  src: url('image/Sarabun-Bold.woff2') format('woff2'),
+       url('image/Sarabun-Bold.ttf') format('truetype');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face{
+  font-family: 'MyGameFont';
+  src: url('image/Sarabun-Bold.woff2') format('woff2'),
+       url('image/Sarabun-Bold.ttf') format('truetype');
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+html, body, button, input, select, textarea, .pill, .btn, .btn-mini,
+.levelBtn, #startTitle, #countdown, .label, #timer {
+  font-family: 'MyGameFont', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}
+
+:root{
+  --glass: rgba(0,0,0,.45);
+  --ok: #10b981;
+  --bad: #ef4444;
+  --hud-top: 15px;                 
+  --safe-top: env(safe-area-inset-top, 0px);
+
+  /* ปรับความเร็วเอฟเฟกต์ fade ได้ที่นี่ */
+  --fade-ms: 600ms;   /* เช่น 400ms / 800ms */
+}
+
+
+*{ box-sizing:border-box }
+html,body{ height:100%; margin:0 }
+body{
+  background: url("image/bg.png") center center / cover no-repeat fixed !important;
+  overflow:hidden; color:#fff;
+}
+#game{ position:relative; width:100vw; height:100vh; overflow:hidden }
+
+/* ===== HUD ===== */
+.hud{
+  position:fixed;
+  inset: calc(var(--safe-top) + var(--hud-top)) 5px auto 38px !important;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  justify-content:space-between;
+  pointer-events:none;
+  z-index:40000;
+}
+
+/* === ซ่อน/แสดง HUD และนาฬิกา === */
+/* ซ่อน HUD ถ้าไม่ได้อยู่ในเกม และไม่ได้อยู่หน้า prestart */
+body:not(.in-game):not(.prestart) .hud {
+  display: none !important;
+}
+/* นาฬิกา โผล่เฉพาะตอน in-game เท่านั้น */
+body:not(.in-game) #clock {
+  display: none !important;
+}
+
+
+
+/* ===== Game Clock (Top Center, uses existing timer) ===== */
+#clock.clock-pill{
+  position:fixed;
+  top:14px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:16000;
+  pointer-events:none;
+
+  /* ปรับขนาดได้ */
+  --clock-size: 40px;
+  font-size: var(--clock-size);
+
+  background: var(--glass);
+  backdrop-filter: blur(6px);
+  color:#fff;
+  font-weight:1000;
+  line-height:1;
+  border-radius:999px;
+  padding:8px 16px;
+  box-shadow:0 4px 18px rgba(0,0,0,.25);
+  text-shadow:0 3px 10px rgba(0,0,0,.55);
+}
+@media (max-width:480px){
+  #clock.clock-pill{ --clock-size: 28px; padding:6px 12px; }
+}
+
+.pill{ background:var(--glass); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); padding:8px 12px; border-radius:999px; box-shadow:0 4px 18px rgba(0,0,0,.25) }
+#timer{ font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:.5px; font-size:20px }
+.btn-mini{ pointer-events:auto; background:#1f2937; color:#fff; border:none; border-radius:12px; padding:8px 12px; font-weight:800; cursor:pointer; box-shadow:0 4px 18px rgba(0,0,0,.25) }
+.btn-mini:hover{ filter:brightness(1.1) }
+
+.score-label{ font-size:20px; font-weight:900; color:#fff; margin-bottom:6px; text-align:center; width:100%; margin-top:-4px; }
+
+/* กล่องคะแนนเป็นตัวเลข ปรับขนาดด้วย --score-size */
+.pill.gold{
+  --score-size: 42px;             /* << เปลี่ยนเลขนี้เพื่อปรับขนาด */
+  background: var(--glass);
+  border-radius: 12px;
+  padding: 6px 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--score-size) * 1.6);
+  box-shadow: 0 4px 18px rgba(0,0,0,.25);
+}
+.pill.gold .num{
+  font-size: var(--score-size);
+  font-weight: 1000;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .5px;
+}
+
+@media (max-width:480px){ .pill.gold{ --gold-size:24px; --gold-cols:8; --gold-rows:2 } }
+
+/* ===== Welcome / Landing ===== */
+#landing{ position:fixed; inset:0; display:flex; flex-direction:column; gap:22px; align-items:center; justify-content:center; background:url("image/bg.png") center/cover no-repeat fixed !important; z-index:20000; transition:opacity .3s ease }
+#landing.hide{ opacity:0; pointer-events:none; visibility:hidden }
+#landing .brand{ width:min(92vw,1100px) }
+#landing .brand img{ width:100%; height:auto; display:block; filter:drop-shadow(0 10px 30px rgba(0,0,0,.6)) }
+#welcome{ position:fixed; inset:0; background:url("image/bg.png") center/cover no-repeat fixed; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; z-index:25000; transition:opacity .3s ease; }
+#welcome.hide{ opacity:0; pointer-events:none; visibility:hidden }
+#welcome #enterBtn{ padding:12px 28px; font-size:clamp(22px,4vw,36px); font-weight:1000; letter-spacing:.2px; border:0; border-radius:16px; color:#fff; background:rgba(0,0,0,.55); box-shadow:0 10px 28px rgba(0,0,0,.35); cursor:pointer; backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.18) }
+
+#welcome .brand{ width:min(90vw,1000px); 
+        margin-bottom:100px; 
+        display:flex; 
+        justify-content:center 
+}
+
+#welcome .brand 
+        img{ width:130%; 
+        height:auto; display:block; 
+        animation:pulse 3s infinite ease-in-out; 
+        filter:drop-shadow(0 6px 18px rgba(0,0,0,.45)) 
+}
+
+#welcome .welcome-content{ 
+       display:flex; 
+       flex-direction:column; 
+       align-items:center; gap:0; 
+       margin-top:100px 
+}
+@keyframes pulse{ 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.04);opacity:.9} }
+.level-menu{ display:flex; flex-direction:column; gap:14px; width:min(92vw,640px) }
+.levelBtn{ width:100%; padding:10px 16px; font-size:clamp(20px,4vw,34px); font-weight:1000; letter-spacing:.2px; border:0; border-radius:14px; color:#fff; background:rgba(0,0,0,.55); box-shadow:0 10px 28px rgba(0,0,0,.35); cursor:pointer; text-align:center; border:1px solid rgba(255,255,255,.18); backdrop-filter:blur(6px) }
+
+#startScreen{
+  position:fixed;
+  inset:0;
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.9);
+  z-index:30000;       
+  text-align:center;
+  padding:24px;
+}
+
+#startTitle{ font-size:clamp(26px,5vw,48px); font-weight:900; margin-bottom:10px }
+#startBtn{ margin-top:12px; padding:10px 18px; border:0; border-radius:12px; font-weight:800; cursor:pointer; background:#1f2937; color:#fff }
+#countdown{ display:none; font-size:clamp(56px,12vw,120px); font-weight:1000; line-height:1; margin-top:8px }
+
+/* ===== ภาพประกอบคำถาม (จัดกลางทั้งแนวตั้ง-แนวนอน) ===== */
+#qImg{
+  position:absolute;
+  top: 50%;
+  left: 50%;
+  max-width: min(60vw, 720px);
+  max-height: min(48vh, 480px);
+  width:auto; height:auto;
+  display:none;
+  z-index:9;
+  filter: drop-shadow(0 10px 30px rgba(0,0,0,.45));
+  border-radius: 12px;
+
+  /* จัดกลางแท้ ๆ แล้วค่อยเติม FX */
+  transform: translate(-50%, -50%)
+             translate(var(--fxX, 0), var(--fxY, 0))
+             scale(var(--fxS, 1));
+
+  transition:
+    transform 520ms cubic-bezier(.2,.9,.2,1),
+    opacity 520ms;
+}
+
+
+/* ===== กล่องคำถาม (เวอร์ชันใช้ตัวแปร FX) ===== */
+#questionBox{
+  position: fixed;             /* เดิมเป็น absolute → fixed เพื่ออิง viewport ตลอด */
+  top: var(--qTop);            /* ใช้ตัวแปรกำหนดระยะจากขอบบน */
+  left: 50%;
+  transform: translate(-50%, 0)
+             translate(var(--fxX, 0), var(--fxY, 0))
+             scale(var(--fxS, 1));
+  background:none; border:none; padding:0;
+  font-size: clamp(var(--qFontMin), var(--qFontVW), var(--qFontMax)); 
+  font-weight:1000; color:#fff;
+  text-shadow:0 4px 12px rgba(0,0,0,.8);
+  z-index: 10;
+  white-space:pre; overflow:visible; text-align:center;
+  transition: transform 520ms cubic-bezier(.2,.9,.2,1), opacity 520ms;
+}
+
+#questionBox.pre-drop{
+  top: calc(var(--qTop) - 40px);
+  opacity: 0;
+}
+
+/* ===== ตัวเลือกแบบวงกลม 2 ปุ่ม ===== */
+.option.circle{
+  position:absolute;
+  width: var(--c-sz, clamp(120px, 18vw, 220px));
+  height: var(--c-sz, clamp(120px, 18vw, 220px));
+  border-radius:50%;
+  border:10px solid transparent;
+  background:
+    radial-gradient(35% 35% at 30% 30%, rgba(255,255,255,.18), rgba(255,255,255,0) 60%) padding-box,
+    var(--ring, linear-gradient(130deg,#999,#666)) border-box;
+  box-shadow:0 8px 28px rgba(0,0,0,.35);
+  display:grid; place-items:center;
+  cursor:pointer; user-select:none; z-index:12;
+  transition: top 800ms cubic-bezier(.2,.9,.2,1),
+             left 800ms cubic-bezier(.2,.9,.2,1);
+}
+
+.option.circle .label{ 
+       font-weight:1000; 
+       font-size:clamp(18px,2.2vw,32px); 
+       color:#fff; 
+       text-align:center; 
+       text-shadow:0 3px 10px rgba(0,0,0,.6); 
+       padding:0 10px; line-height:1.15 }
+
+/* ===== ปุ่มตัวเลือกใหม่ ===== */
+.option.circle.live {
+  background: rgba(0,0,0,.55);                  
+  border: 10px solid #d97706;                    
+  box-shadow: 0 6px 18px rgba(0,0,0,.35);       
+}
+
+.option.circle.non {
+  background: rgba(0,0,0,.55);                  
+  border: 10px solid #a855f7;                  
+  box-shadow: 0 6px 18px rgba(0,0,0,.35);      
+}
+
+/* ขนาดของวงกลม (ปรับได้ตรงนี้) */
+.option.circle {
+  --c-sz: clamp(140px, 20vw, 240px);        
+}
+
+/* ===== เอฟเฟกต์เข้าแบบ zoom-in-bounce ===== */
+.option.circle.in-anim {
+  animation: zoomInBounce 650ms cubic-bezier(.25,.8,.25,1) forwards;
+  transform: scale(0.3);      /* เริ่มเล็กและจาง */
+  opacity: 0;
+}
+
+@keyframes zoomInBounce {
+  0%   { transform: scale(0.3); opacity: 0; }
+  60%  { transform: scale(1.1); opacity: 1; }  
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* ตัวหนังสือในปุ่ม (ปรับได้ตรงนี้) */
+.option.circle .label {
+  font-size: clamp(22px, 3vw, 40px);          /* ขนาดตัวอักษร */
+  font-weight: 900;                             /* ความหนา */
+  letter-spacing: .5px;                         /* ระยะห่างตัวอักษร */
+  color: #fff;                                  /* สีข้อความ */
+}
+
+.option.circle.glow{
+  filter: drop-shadow(0 0 10px rgba(250,204,21,.70)) drop-shadow(0 0 18px rgba(250,204,21,.55));
+}
+
+/* ===== แถบเวลา ===== */
+#timebarWrap{ position:fixed; left:0; right:0; bottom:0; height:12px; background:rgba(255,255,255,.12); z-index:16000; border-top:1px solid rgba(255,255,255,.2) }
+#timebar{ height:100%; width:0%; background:#10b981; transition:width .1s linear }
+
+/* ===== เอฟเฟกต์/Toast/ภาพผลลัพธ์ ===== */
+#flash{ position:fixed; inset:0; background:transparent; pointer-events:none; z-index:17000 }
+.flash-clear{ animation: flashC 2000ms ease-out }
+@keyframes flashC{ 0%{background:rgba(255,255,255,.55)} 100%{background:transparent} }
+
+.flash-in{ animation: flashIn .35s ease-out }
+@keyframes flashIn{
+  0%{ opacity:0; transform:translate(-50%,-50%) scale(1.04); box-shadow:0 0 0 0 rgba(255,255,255,0), 0 0 0 0 rgba(255,255,255,0) }
+  30%{ opacity:1; box-shadow:0 0 24px 6px rgba(255,255,255,.75), 0 0 64px 12px rgba(255,255,255,.55) }
+  100%{ opacity:1; transform:translate(-50%,-50%) scale(1); box-shadow:none }
+}
+.flash-in-cover{ animation: flashInCover .35s ease-out }
+@keyframes flashInCover{
+  0%{ opacity:0; box-shadow:0 0 0 0 rgba(255,255,255,0), 0 0 0 0 rgba(255,255,255,0) }
+  30%{ opacity:1; box-shadow:0 0 24px 6px rgba(255,255,255,.75), 0 0 64px 12px rgba(255,255,255,.55) }
+  100%{ opacity:1; box-shadow:none }
+}
+
+#roundToast{
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+  background:rgba(0,0,0,.78); border:1px solid rgba(255,255,255,.22);
+  padding:18px 26px; border-radius:16px; font-size:clamp(22px,3vw,34px); font-weight:900;
+  z-index:17500; display:none; text-align:center; white-space:nowrap; line-height:1.25;
+}
+#roundToast .q{ display:block }
+#roundToast .a{ display:block; margin-top:.15em; opacity:.95 }
+#roundToast .r{ display:block; margin-top:.35em; font-weight:1000 }
+#roundToast .r.ok{ color:var(--ok) }
+#roundToast .r.bad{ color:var(--bad) }
+
+#ansImg{
+  position:fixed; inset:0; width:100vw; height:100vh; object-fit:cover; object-position:center;
+  opacity:.95; filter: drop-shadow(0 20px 60px rgba(0,0,0,.50));
+  z-index:17499; display:none; pointer-events:none;
+}
+
+/* ===== กล้อง/แคนวาส AR ===== */
+#cameraMirror{ position:fixed; inset:0; width:100vw; height:100vh; object-fit:cover; transform: scaleX(-1); z-index:1; display:none; background:#000 }
+#camCanvas{ position:fixed; inset:0; width:100vw; height:100vh; z-index:2; pointer-events:none; display:none }
+#game{ z-index:3; position:relative }
+
+/* ปุ่ม Mute / Fullscreen (ดันมาอยู่หน้าสุด) */
+#muteBtn, #fsBtn{
+  position: fixed;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.45);
+  border: 1px solid rgba(255,255,255,.3);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 50000; /* สูงกว่า HUD และทุก overlay ในเกม */
+}
+#muteBtn{ bottom:12px }
+#fsBtn{ bottom:62px }
+
+
+/* มุมภาพประดับ (มีไฟล์ก็บังไว้ได้) */
+body::after{ content:""; position:fixed; top:0; left:0; width:var(--corner-img-w, 220px); height:var(--corner-img-h, 220px); background:url("image/button1.png") no-repeat left top / contain; pointer-events:none; z-index:10000 }
+body::before{ content:""; position:fixed; top:0; right:0; width:var(--corner2-img-w, 200px); height:var(--corner2-img-h, 200px); background:url("image/button2.png") no-repeat right top / contain; pointer-events:none; z-index:10000 }
+
+/* ===== อีโมจิขนมลอยไปมุม ===== */
+.fly-emoji{
+  position:fixed;
+  left:50vw;             /* เริ่มกลางจอ */
+  top:50vh;
+  font-size:clamp(48px, 8vw, 96px); /* 👈 ใหญ่ขึ้น */
+  line-height:1;
+  pointer-events:none;
+  z-index:20000;
+  opacity:0;
+  transform:translate(0,0) scale(.9);
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.35));
+}
+
+/* ระยะเวลา/ทิศปรับได้ด้วยตัวแปร --emoji-ms, --dx, --dy */
+.fly-emoji.go{
+  animation: emojiFly var(--emoji-ms, 1200ms) cubic-bezier(.2,.8,.2,1) forwards;
+}
+
+@keyframes emojiFly{
+  0%   { opacity:0; transform:translate(0,0) scale(.9); }
+  10%  { opacity:1; }
+  100% { opacity:0; transform:translate(var(--dx, 0), var(--dy, -300px)) scale(1.1); }
+}
+/* ===== จบอีโมจิขนม ===== */
+
+
+/* ===== เอฟเฟกต์หมุน + จางหายของวงกลม ===== */
+.option.circle.flip-out {
+  animation: flipOut 600ms ease forwards;
+}
+
+@keyframes flipOut {
+  0%   { transform: rotateY(0deg) scale(1); opacity:1; }
+  50%  { transform: rotateY(180deg) scale(1.1); opacity:0.9; }
+  100% { transform: rotateY(360deg) scale(0.8); opacity:0; }
+}
+
+
+#timebarWrap{ display:none !important }
+
+/* จางหายเรียบ ๆ (ใช้ตัวแปร --fade-ms) */
+.option.circle.fade-out {
+  animation: fadeOut var(--fade-ms, 600ms) ease forwards;
+}
+
+@keyframes fadeOut {
+  0%   { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+
+/* ===== ตัวเลือกรูปภาพซ้าย-ขวา (Vocab Happy Land) ===== */
+.option.img{
+  position:absolute;
+  display:grid; place-items:center;
+/* ▼▼▼ แก้ตรงนี้: ไม่เอากรอบ/พื้นหลัง/ขอบ/ระยะห่าง และไม่ต้อง transition left/top */
+  padding:0;
+  border-radius:0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  width:  var(--imgW, clamp(240px, 30vw, 420px));
+  height: var(--imgH, clamp(240px, 30vw, 420px));
+  cursor:pointer; user-select:none; z-index:12;
+/* เดิม:
+  transition: top 800ms cubic-bezier(.2,.9,.2,1),
+             left 800ms cubic-bezier(.2,.9,.2,1);
+*/
+  transition: none;
+}
+.option.img.in-anim{
+  animation: zoomInBounce 650ms cubic-bezier(.25,.8,.25,1) forwards;
+  transform: scale(0.3);
+  opacity: 0;
+}
+/* ใช้ตัวแปร --fade-ms เช่นกัน */
+.option.img.fade-out { animation: fadeOut var(--fade-ms, 600ms) ease forwards; }
+
+.option.img.flip-out { animation: flipOut 600ms ease forwards; }
+
+/* ก่อนหน้า */
+.option.img > img{
+  max-width:100%;
+  max-height:100%;
+  width:auto; height:auto;
+  object-fit:contain;
+  display:block;
+/* ▼▼▼ แก้ตรงนี้: ย้ายเงอมาที่รูปโดยตรง ให้เบาลง */
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.35));
+  border-radius:0;
+}
+/* โซนเว้นว่างกึ่งกลางจอ: เราใช้ JS เลือก x ซ้าย/ขวาให้ไม่ทับกลาง */
+
+/* === Tap target สำหรับกดยืนยันรอบ (emoji ขนม) === */
+.tap-target{
+  position:absolute;
+  font-size: var(--bonus-size, 162px);   /* ← ปรับขนาดได้ */
+  line-height: 1;
+  user-select:none;
+  cursor:pointer;
+  z-index: 20050;
+  filter: drop-shadow(0 8px 18px rgba(0,0,0,.35));
+  transition: transform 120ms ease;
+}
+.tap-target:active{ transform: scale(.92); }
+
+/* ===== เอฟเฟกต์เกิดและหายของอีโมจิ (ปรับให้เห็นเฟดเข้าเด่นขึ้น) ===== */
+.tap-target {
+  position:absolute;
+  font-size: var(--bonus-size, 162px);   /* ← ปรับขนาดได้ */
+  line-height: 1;
+  user-select:none;
+  cursor:pointer;
+  z-index: 20050;
+  filter: drop-shadow(0 8px 18px rgba(0,0,0,.35));
+  transition: transform 120ms ease;
+
+  /* ฟาดเข้า 520ms + หน่วงเอฟเฟกต์อื่น 120ms */
+  animation:
+    emojiFadeIn 520ms ease-out both,
+    glowPulse 1.8s ease-in-out infinite 120ms,
+    wiggle 1.4s ease-in-out infinite 120ms;
+  will-change: opacity;
+}
+
+.tap-target:active {
+  transform: scale(.92);
+}
+
+.tap-target.disappear {
+  animation: emojiFadeOut 400ms ease-in-out forwards !important;
+}
+
+/* เข้าแบบ fade-in (หน่วงครึ่งแรกไว้ที่ 0) */
+@keyframes emojiFadeIn {
+  0%   { opacity: 0; }
+  45%  { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ออกแบบ fade-out */
+@keyframes emojiFadeOut {
+  0%   { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* --- Glow for emoji (style only; ไม่ยุ่ง animation เพื่อไม่ทับ fade) --- */
+.tap-target{
+  text-shadow:
+    0 0 10px rgba(255,255,255,.70),
+    0 0 22px rgba(255,210,120,.55),
+    0 0 36px rgba(255,140,0,.40);
+}
+
+
+/* ไม่ใส่ animation ที่ .glow เพื่อไม่ทับของตัวหลัก */
+.tap-target.glow{ /* optional: จะลบคลาสนี้ทิ้งเลยก็ได้ */
+  /* no animation here */
+}
+
+
+@keyframes wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  15% {
+    transform: rotate(-6deg);
+  }
+  30% {
+    transform: rotate(6deg);
+  }
+  45% {
+    transform: rotate(-4deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+  75% {
+    transform: rotate(-2deg);
+  }
+  90% {
+    transform: rotate(2deg);
+  }
+}
+
+
+/* ตำแหน่งอิสระของข้อความ/รูป (ปรับค่าเลขได้ตามใจ) */
+:root{
+  --qTop: 8vh;    /* ขยับระยะห่างจากขอบบนของจอ ~8% สูงจอ */
+  --qLeft: 50%;
+  --qFontMin: 24px;
+  --qFontVW:  25vw;
+  --qFontMax: 100px;
+}
+
+@media (max-width:420px){
+  .option.circle { --c-sz: clamp(110px, 28vw, 180px); }
+}
+
+.option.circle {
+  overflow: visible;
+  contain: layout paint;
+}
+
+.fx{
+  --fxX: 0;
+  --fxY: 0;
+  --fxS: 1;
+  will-change: transform, opacity;
+  transition: transform 520ms cubic-bezier(.2,.9,.2,1), opacity 520ms;
+}
+/* เข้า: slide-in จากบน */
+.in-pre { opacity:0; --fxY: -40px; }
+.in-go  { opacity:1; --fxY: 0;     }
+/* ออก: ตามทิศที่เลือก */
+.out-left  { opacity:0; --fxX: -90px; }
+.out-right { opacity:0; --fxX:  90px; }
+
+/* === สีวงกลมด่าน 2 ให้เหมือนด่านแรก === */
+.option.circle.choiceA {
+  background: rgba(0,0,0,.55);
+  border: 10px solid #a855f7;   /* ม่วงเหมือน .non */
+  box-shadow: 0 6px 18px rgba(0,0,0,.35);
+}
+.option.circle.choiceB {
+  background: rgba(0,0,0,.55);
+  border: 10px solid #d97706;   /* ส้มเหมือน .live */
+  box-shadow: 0 6px 18px rgba(0,0,0,.35);
+}
+
+.hud {
+  position: initial !important;   /* ยกเลิก fixed ของกล่องรวม */
+  inset: auto !important;         /* ล้างค่า inset เดิม */
+}
+
+.hud .left,
+.hud .right {
+  position: fixed !important;
+  top: var(--hud-top) !important;   /* ใช้ตัวแปรขยับขึ้น/ลงได้ */
+  z-index: 40000 !important;  /* ให้แขนซ้าย/ขวาอยู่บนสุดเหมือนกัน */
+  pointer-events: none;
+}
+
+.hud .left { left: 20px !important; }
+.hud .right { right: 20px !important; }
+
+.hud .btn-mini {
+  pointer-events: auto;   /* ให้ปุ่มกดได้ตามปกติ */
+}
+
+/* ===== Result Panel (สรุปคะแนนสวย ๆ) ===== */
+.result-panel{
+  --panel-bg: rgba(20,20,20,.92);
+  --panel-br: 20px;
+  --panel-bd: 1px solid rgba(255,255,255,.12);
+  --shadow: 0 20px 60px rgba(0,0,0,.55);
+  background: var(--panel-bg);
+  border: var(--panel-bd);
+  padding: clamp(20px, 4vw, 32px);
+  border-radius: var(--panel-br);
+  width: min(92vw, 640px);
+  display: grid;
+  grid-template-rows: auto auto auto auto;
+  gap: clamp(12px, 2vw, 18px);
+  text-align: center;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+
+.result-title{
+  margin: 0;
+  font-weight: 1000;
+  font-size: clamp(28px, 4.5vw, 44px);
+  letter-spacing: .2px;
+  text-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+
+.badge{
+  font-size: clamp(56px, 10vw, 120px);
+  line-height: 1;
+  filter: drop-shadow(0 8px 24px rgba(0,0,0,.45));
+  margin-top: 6px;
+  margin-bottom: 4px;
+}
+
+.result-metrics{
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(10px, 2vw, 16px);
+  margin-top: 4px;
+}
+
+.metric{
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16px;
+  padding: clamp(10px, 2vw, 16px);
+  box-shadow: 0 8px 26px rgba(0,0,0,.25) inset, 0 8px 24px rgba(0,0,0,.25);
+}
+
+.metric .label{
+  font-size: clamp(14px, 2.2vw, 18px);
+  opacity: .9;
+  margin-bottom: 4px;
+}
+
+.metric .value{
+  font-size: clamp(28px, 5.5vw, 52px);
+  font-weight: 1000;
+  line-height: 1;
+  letter-spacing: .3px;
+}
+
+/* ปุ่มใหญ่ขึ้น + สีชัด */
+.result-actions{
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.btn{
+  appearance: none;
+  border: none;
+  border-radius: 14px;
+  padding: clamp(10px, 2.2vw, 14px) clamp(16px, 3.5vw, 24px);
+  font-weight: 900;
+  font-size: clamp(16px, 2.8vw, 20px);
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+  transition: transform .08s ease, filter .15s ease, box-shadow .15s ease;
+}
+
+.btn:active{ transform: translateY(1px) scale(.99); }
+
+/* ปุ่มหลัก: เข้ม + ไล่เฉดเล็กน้อย */
+.btn.strong{
+  color: #fff;
+  background: linear-gradient(180deg, #3b82f6, #1d4ed8);
+  border: 1px solid rgba(255,255,255,.15);
+}
+.btn.strong:hover{ filter: brightness(1.08); }
+
+/* ปุ่มรอง: โปร่ง */
+.btn.ghost{
+  color: #fff;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,255,255,.18);
+}
+.btn.ghost:hover{ filter: brightness(1.1); }
+
+
+
+/* ============================================================
+   หน้า Welcome + หน้าเลือกด่าน — ลอกจากเกมบึงหรรษา
+   (ปุ่ม candy .pbtn / splash / home / settings)
+   ============================================================ */
+:root{
+  --ink:#3c2f63; --ink-soft:#6b5a96; --cream:#fff7e9;
+  --blue:#3aa6ff;  --blue-d:#1f83e6;
+  --green:#43c95f; --green-d:#28a644;
+  --yellow:#ffcb3d; --yellow-d:#f0ad15;
+  --purple:#8d6cf0; --purple-d:#6f4ee0;
+  --red:#ff6b6b;   --red-d:#e24848;
+  --aqua:#39c5ff;  --aqua-d:#1a9fe0;
+}
+
+/* ---- ปุ่ม candy (จากบึง) ---- */
+.pbtn{
+  font-family:inherit; font-weight:800; white-space:nowrap;
+  border:none; border-radius:999px;
+  background:var(--blue); color:#fff;
+  cursor:pointer; letter-spacing:.01em;
+  box-shadow:0 6px 0 var(--blue-d), 0 10px 18px rgba(40,70,120,.22);
+  transition:transform .07s, box-shadow .07s, filter .12s;
+  display:inline-flex; align-items:center; justify-content:center; gap:.45em;
+  padding:.55em 1.4em;
+}
+.pbtn:active{ transform:translateY(5px); box-shadow:0 1px 0 var(--blue-d), 0 3px 8px rgba(40,70,120,.25); }
+.pbtn.green{ background:var(--green); box-shadow:0 6px 0 var(--green-d), 0 10px 18px rgba(40,120,60,.22); }
+.pbtn.green:active{ box-shadow:0 1px 0 var(--green-d); }
+.pbtn.yellow{ background:var(--yellow); color:var(--ink); box-shadow:0 6px 0 var(--yellow-d), 0 10px 18px rgba(180,140,20,.22); }
+.pbtn.yellow:active{ box-shadow:0 1px 0 var(--yellow-d); }
+.pbtn.red{ background:var(--red); box-shadow:0 6px 0 var(--red-d); }
+.pbtn.red:active{ box-shadow:0 1px 0 var(--red-d); }
+
+/* ---- Welcome (splash แบบบึง) ---- */
+#welcome{
+  display:flex; align-items:center; justify-content:center;
+  padding:max(14px,env(safe-area-inset-top,0px)) 14px max(14px,env(safe-area-inset-bottom,0px));
+  overflow:hidden; gap:0;
+}
+#welcome .splash-wrap{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:clamp(16px,3.5vh,36px); width:min(96vw,1100px);
+}
+#welcome .splash-banner{
+  width:auto; height:auto; max-width:min(96vw,1260px); max-height:87dvh; object-fit:contain;
+  filter:drop-shadow(0 18px 30px rgba(43,33,24,.3));
+  animation:splashPop .6s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes splashPop{ 0%{ transform:translateY(20px) scale(.88); opacity:0; } 100%{ transform:translateY(0) scale(1); opacity:1; } }
+#welcome #enterBtn{
+  appearance:none; border:none; cursor:pointer;
+  font-family:inherit; font-weight:800;
+  font-size:clamp(18px,2.6vw,30px);
+  padding:clamp(14px,1.8vh,20px) clamp(36px,5vw,64px);
+  border-radius:999px; color:var(--ink);
+  background:linear-gradient(180deg,#ffe07a 0%,var(--yellow) 100%);
+  box-shadow:0 8px 0 var(--yellow-d), 0 18px 32px -10px rgba(43,33,24,.5), inset 0 2px 0 rgba(255,255,255,.4);
+  letter-spacing:.04em; backdrop-filter:none;
+  transition:transform .12s ease, box-shadow .12s ease;
+  animation:splashPop .8s .15s cubic-bezier(.34,1.56,.64,1) both;
+}
+#welcome #enterBtn:active{ transform:translateY(4px); box-shadow:0 4px 0 var(--yellow-d), 0 10px 18px -10px rgba(43,33,24,.5); }
+
+/* ---- หน้าเลือกด่าน (home แบบบึง) ---- */
+#landing{
+  align-items:center; justify-content:center; text-align:center;
+  gap:clamp(10px,2vh,22px); padding:clamp(12px,3vmin,32px); overflow-y:auto;
+}
+#landing .home-banner{
+  flex:none; width:60dvw; height:auto; max-width:60dvw; object-fit:contain;
+  filter:drop-shadow(0 10px 30px rgba(0,0,0,.6));
+}
+#landing #playBtn{
+  width:auto; max-width:92vw;          /* ทับ .levelBtn{width:100%} ของเดิม */
+  /* -15% จากขนาดเดิม */
+  font-size:clamp(17px,2.65dvw,54px);
+  padding:clamp(12px,2.2vh,22px) clamp(25px,3.85dvw,79px);
+  min-width:clamp(128px,19.9dvw,408px); border-radius:26px;
+  box-shadow:0 9px 0 var(--red-d);
+}
+#landing .home-btns{
+  display:flex; gap:clamp(8px,1.25dvw,26px); flex-wrap:wrap; justify-content:center;
+  margin-top:clamp(6px,1.6vh,14px);
+}
+#landing .home-btns .pbtn{ font-size:clamp(10px,1.56dvw,32px); padding:.5em 1.15em; }
+
+/* ---- หน้าวิธีเล่น (การ์ดแบบบึง) ---- */
+#guideScreen{
+  position:fixed; inset:0; z-index:20001; display:none;
+  align-items:center; justify-content:center;
+  padding:max(14px,env(safe-area-inset-top,0px)) 14px max(14px,env(safe-area-inset-bottom,0px));
+  background:rgba(40,30,70,.55); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  overflow:hidden;
+}
+#guideScreen .guide-card{
+  background:#fff; border-radius:30px; max-width:min(92vw,560px); max-height:92dvh; overflow:auto;
+  padding:clamp(20px,4vw,40px); text-align:center;
+  box-shadow:0 14px 0 rgba(90,80,140,.25), 0 22px 40px rgba(40,30,90,.3);
+  display:flex; flex-direction:column; align-items:center; gap:clamp(12px,2.4vh,22px);
+  animation:splashPop .45s cubic-bezier(.34,1.56,.64,1) both;
+}
+#guideScreen .guide-title{ font-weight:800; font-size:clamp(22px,4.6vw,38px); color:var(--ink); }
+#guideScreen .guide-steps{
+  text-align:left; color:var(--ink-soft); font-weight:600;
+  font-size:clamp(14px,2.6vw,19px); line-height:1.7; margin:0; padding-left:1.1em;
+}
+#guideScreen .guide-steps b{ color:var(--ink); }
+#guideScreen .guide-actions{ display:flex; gap:clamp(10px,2vw,18px); flex-wrap:wrap; justify-content:center; }
+#btnGuideCamera{ background:var(--aqua); color:#fff; box-shadow:0 6px 0 var(--aqua-d), 0 10px 18px rgba(30,120,180,.22); }
+#btnGuideCamera:active{ box-shadow:0 1px 0 var(--aqua-d); }
+#btnGuideCamera.cam-on{ background:var(--green); box-shadow:0 6px 0 var(--green-d), 0 10px 18px rgba(40,120,60,.22); }
+#btnGuideCamera.cam-on:active{ box-shadow:0 1px 0 var(--green-d); }
+
+/* ---- หน้าต่างคลังโจทย์ (เต็มจอ) ---- */
+.qb-overlay{
+  position:fixed; inset:0; z-index:27000; display:none;
+  align-items:center; justify-content:center;
+  background:rgba(40,30,70,.6); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  padding:max(10px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px));
+}
+.qb-overlay.show{ display:flex; }
+.qb-card{
+  background:#fff; border-radius:28px;
+  width:min(96vw,1000px); height:min(94dvh,860px);
+  padding:clamp(14px,2.4vw,26px);
+  display:flex; flex-direction:column; gap:clamp(8px,1.4vh,14px);
+  box-shadow:0 14px 0 rgba(90,80,140,.28), 0 22px 40px rgba(40,30,90,.35);
+  animation:splashPop .35s cubic-bezier(.34,1.56,.64,1) both;
+  overflow:hidden;
+}
+.qb-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex:none; }
+.qb-title{ font-weight:800; color:var(--ink); font-size:clamp(18px,3.2vw,30px); }
+.qb-x{
+  flex:none; border:none; cursor:pointer; background:var(--red); color:#fff;
+  width:clamp(34px,4vw,42px); aspect-ratio:1; border-radius:50%;
+  font-size:clamp(14px,2vw,18px); font-weight:800; box-shadow:0 4px 0 var(--red-d);
+}
+.qb-x:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--red-d); }
+.qb-count{ font-weight:800; color:var(--ink-soft); font-size:clamp(12px,2.2vw,17px); }
+
+/* ฟอร์ม: 3 คอลัมน์ (โจทย์ | ภาพ | เสียง) + ปุ่มเพิ่ม — จอแคบจะเรียงลง */
+.qb-form{ display:flex; gap:8px; flex:none; align-items:stretch; }
+.qb-form input[type=text]{
+  flex:2 1 220px; min-width:0;
+  font-family:inherit; font-weight:700; font-size:clamp(13px,1.6vw,17px);
+  padding:10px 14px; border-radius:14px; border:2px solid #e2d7f2; outline:none;
+  background:#fff; color:var(--ink);
+}
+.qb-form input[type=text]:focus{ border-color:var(--purple); }
+.qb-form .qb-btn{ flex:none; }
+@media (max-width:640px){
+  .qb-form{ flex-wrap:wrap; }
+  .qb-form input[type=text]{ flex:1 1 100%; }
+  .qb-form .qb-file{ flex:1 1 40%; }
+  .qb-form .qb-btn{ flex:1 1 100%; }
+}
+.qb-file{
+  flex:1 1 130px; min-width:0;
+  display:flex; align-items:center; justify-content:center; gap:.35em;
+  font-weight:800; font-size:clamp(11px,1.4vw,15px);
+  padding:9px 10px; border-radius:14px; cursor:pointer;
+  background:#fff; color:var(--ink-soft); border:2px dashed #cfc4de;
+  text-align:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.qb-file.has{ border-style:solid; border-color:var(--green); color:var(--green-d); }
+.qb-msg{ font-size:clamp(11px,1.5vw,15px); font-weight:700; min-height:1.2em; flex:none; }
+.qb-msg.err{ color:var(--red-d); }
+.qb-msg.ok{ color:var(--green-d); }
+.qb-list{
+  flex:1 1 auto; min-height:0; overflow:auto;
+  display:flex; flex-direction:column; gap:8px;
+  background:var(--cream); border-radius:18px; padding:10px;
+}
+.qb-foot{ flex:none; display:flex; flex-direction:column; gap:6px; align-items:center; }
+.qb-row{
+  display:flex; align-items:center; gap:8px;
+  background:#fff; border-radius:14px; padding:6px 8px;
+  box-shadow:0 2px 0 rgba(150,160,190,.35);
+}
+.qb-row img{ width:clamp(44px,5vw,64px); height:clamp(44px,5vw,64px); object-fit:cover; border-radius:12px; flex:none; background:#f2eefb; }
+.qb-row .qb-p{ flex:1; min-width:0; font-weight:800; color:var(--ink); font-size:clamp(13px,1.7vw,19px);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+.qb-row .qb-a{ font-size:clamp(15px,1.8vw,20px); flex:none; opacity:.85 }
+.qb-row .qb-del{
+  flex:none; border:none; cursor:pointer; background:var(--red); color:#fff;
+  width:clamp(32px,3.4vw,40px); aspect-ratio:1; border-radius:50%;
+  font-size:clamp(14px,1.6vw,18px); font-weight:800;
+  box-shadow:0 3px 0 var(--red-d);
+}
+.qb-row .qb-del:active{ transform:translateY(2px); box-shadow:0 1px 0 var(--red-d); }
+.qb-empty{ color:var(--ink-soft); font-weight:700; font-size:clamp(12px,2.3vw,15px); padding:8px 0; }
+.qb-actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.qb-actions .pbtn, .qb-actions .qb-btn{ font-size:clamp(11px,2.1vw,14px); padding:.5em 1em; }
+.qb-btn{
+  font-family:inherit; font-weight:800; border:none; border-radius:999px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:.35em;
+  background:var(--blue); color:#fff;
+  box-shadow:inset -5px -7px 12px rgba(0,0,0,.20), inset 5px 7px 12px rgba(255,255,255,.40), 0 12px 22px -6px rgba(40,70,120,.45);
+}
+.qb-btn:active{ transform:translateY(4px); }
+.qb-btn.danger{ background:var(--red); box-shadow:inset -5px -7px 12px rgba(0,0,0,.20), inset 5px 7px 12px rgba(255,255,255,.35), 0 12px 22px -6px rgba(200,60,60,.45); }
+.qb-usage{ font-size:clamp(10px,2vw,13px); color:var(--ink-soft); font-weight:700; }
+
+/* คำอธิบายใต้ปุ่มสำรอง/นำเข้า (เห็นตลอด — เผื่อ iPad ที่ไม่มี hover) */
+.qb-note{
+  font-size:clamp(10px,1.4vw,14px); color:var(--ink-soft); font-weight:700;
+  text-align:center; line-height:1.5; max-width:min(90%,640px);
+}
+
+/* tooltip: ชี้ค้าง (คอม) หรือแตะค้าง (แท็บเล็ต/มือถือ) */
+.qb-tip{ position:relative; }
+.qb-tip::after{
+  content:attr(data-tip);
+  position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%) translateY(6px);
+  width:max-content; max-width:min(70vw,300px); white-space:normal; text-align:center;
+  background:var(--ink); color:#fff; font-weight:700; font-size:clamp(11px,1.4vw,14px); line-height:1.45;
+  padding:8px 12px; border-radius:12px;
+  box-shadow:0 8px 20px rgba(40,30,90,.35);
+  opacity:0; pointer-events:none; transition:opacity .15s ease, transform .15s ease;
+  z-index:5;
+}
+.qb-tip::before{
+  content:""; position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%);
+  border:7px solid transparent; border-top-color:var(--ink);
+  opacity:0; pointer-events:none; transition:opacity .15s ease;
+  z-index:5;
+}
+.qb-tip:hover::after, .qb-tip:active::after, .qb-tip:focus-visible::after,
+.qb-tip.tip-on::after{ opacity:1; transform:translateX(-50%) translateY(0); }
+.qb-tip:hover::before, .qb-tip:active::before, .qb-tip:focus-visible::before,
+.qb-tip.tip-on::before{ opacity:1; }
+
+/* ปุ่มเริ่มถูกล็อกเมื่อคลังโจทย์ยังไม่พอ */
+#playBtn:disabled{ filter:grayscale(.65) brightness(1.05); cursor:not-allowed; }
+#qbHint{
+  font-weight:800; color:#fff; font-size:clamp(12px,1.6dvw,26px);
+  text-shadow:0 2px 8px rgba(0,0,0,.55); max-width:min(92vw,640px);
+}
+
+/* ---- ชื่อเกมแบบข้อความ (ใช้แทนแบนเนอร์ได้) ---- */
+.game-title{
+  margin: 0;
+  font-family: inherit;
+  font-weight: 1000;
+  line-height: 1.1;
+  white-space: nowrap;                 /* 1 บรรทัดเสมอ */
+  max-width: 96vw;
+  overflow: visible;
+  letter-spacing: .01em;
+  text-align: center;
+
+  font-size: clamp(30px, 8.5vw, 108px);   /* ค่าเริ่มต้น — JS (fitTitles) จะปรับให้พอดีพื้นที่แบนเนอร์ */
+  background: linear-gradient(180deg, #fff6cf 0%, #ffd84d 45%, #ffa726 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: max(2px, .035em) #ffffff;
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(0 3px 0 rgba(180,110,20,.9))
+    drop-shadow(0 10px 18px rgba(0,0,0,.45));
+  animation: splashPop .6s cubic-bezier(.34,1.56,.64,1) both;
+}
+#landing .game-title{ font-size: clamp(26px, 6.2vw, 84px); }
+#welcome .game-title{ margin-bottom: min(8dvh, calc(100px * var(--sscale))); }
+
+/* ---- หน้าปรับแต่งเกม ---- */
+.th-row{
+  display:flex; align-items:center; gap:10px;
+  background:#fff; border-radius:16px; padding:10px;
+  box-shadow:0 2px 0 rgba(150,160,190,.35);
+}
+.th-prev{
+  width:clamp(52px,6vw,74px); height:clamp(52px,6vw,74px); flex:none;
+  border-radius:12px; background:#f2eefb; overflow:hidden;
+  display:grid; place-items:center; font-size:clamp(20px,2.4vw,28px);
+}
+.th-prev img{ width:100%; height:100%; object-fit:cover; display:block; }
+.th-info{ flex:1; min-width:0; text-align:left; }
+.th-name{ font-weight:800; color:var(--ink); font-size:clamp(13px,1.7vw,18px); }
+.th-sub{ font-weight:700; color:var(--ink-soft); font-size:clamp(11px,1.3vw,14px);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.th-sub.on{ color:var(--green-d); }
+.qb-btn.th-pick{ flex:none; font-size:clamp(11px,1.3vw,14px); padding:.5em .9em; cursor:pointer; }
+.qb-btn.th-del{ flex:none; width:clamp(32px,3.4vw,40px); height:clamp(32px,3.4vw,40px); padding:0; border-radius:50%; }
+.qb-btn.th-rand{ flex:none; width:clamp(32px,3.4vw,40px); height:clamp(32px,3.4vw,40px); padding:0; border-radius:50%; }
+.th-prev.th-color{ background: var(--qbg, var(--yellow)); box-shadow: inset 0 -3px 6px rgba(0,0,0,.15); }
+.th-color-input{
+  flex:none; width:clamp(44px,4.6vw,56px); height:clamp(32px,3.4vw,40px);
+  border:2px solid #e2d7f2; border-radius:12px; background:#fff; cursor:pointer; padding:2px;
+}
+.th-color-input:focus{ border-color:var(--purple); }
+
+/* แถวแบบคอลัมน์ (มีแผงเลือกด้านล่าง) */
+.th-row.th-col{ flex-direction:column; align-items:stretch; gap:10px; }
+.th-row.th-col .th-line{ display:flex; align-items:center; gap:10px; }
+
+/* แผงเลือกโบนัส 20 แบบ */
+.emoji-grid{
+  display:grid; grid-template-columns:repeat(10, 1fr); gap:6px;
+  background:var(--cream); border-radius:14px; padding:8px;
+}
+@media (max-width:640px){ .emoji-grid{ grid-template-columns:repeat(5, 1fr); } }
+.emoji-btn{
+  aspect-ratio:1; border:2px solid transparent; border-radius:12px;
+  background:#fff; cursor:pointer; padding:0;
+  font-size:clamp(18px,2.2vw,26px); line-height:1;
+  display:grid; place-items:center;
+  box-shadow:0 2px 0 rgba(150,160,190,.35);
+  transition:transform .1s, box-shadow .1s, border-color .1s;
+}
+.emoji-btn:hover{ transform:translateY(-1px); }
+.emoji-btn:active{ transform:translateY(1px); box-shadow:none; }
+.emoji-btn.sel{
+  border-color:var(--green); background:#eafaf0;
+  box-shadow:0 3px 0 var(--green-d);
+}
+
+/* ตัวเลือกรูปทรงรูปตัวเลือก */
+.shape-seg{ display:inline-flex; gap:6px; flex:none; }
+.shape-btn{
+  width:clamp(38px,4vw,46px); height:clamp(38px,4vw,46px);
+  border:2px solid transparent; border-radius:12px; background:#fff; cursor:pointer;
+  display:grid; place-items:center; padding:0;
+  box-shadow:0 2px 0 rgba(150,160,190,.35);
+  transition:transform .1s, box-shadow .1s, border-color .1s;
+}
+.shape-btn:active{ transform:translateY(1px); box-shadow:none; }
+.shape-btn.sel{ border-color:var(--green); background:#eafaf0; box-shadow:0 3px 0 var(--green-d); }
+.shape-ico{ width:60%; height:60%; background:var(--ink-soft); display:block; }
+.shape-ico.sq{ border-radius:22%; }
+.shape-ico.ci{ border-radius:50%; }
+.shape-btn.sel .shape-ico{ background:var(--green-d); }
+#thTitleSeg .shape-btn{ font-size:clamp(15px,1.8vw,20px); }
+#thTimeSeg{ flex-wrap:wrap; }
+.qb-btn.th-time{
+  flex:none; font-size:clamp(11px,1.4vw,15px); padding:.5em .85em;
+  background:#fff !important; color:var(--ink) !important;
+  box-shadow:0 3px 0 rgba(150,160,190,.5) !important;
+}
+.qb-btn.th-time:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(150,160,190,.5) !important; }
+.qb-btn.th-time.sel{
+  background:var(--green) !important; color:#fff !important;
+  box-shadow:0 3px 0 var(--green-d) !important;
+}
+.th-title-input{
+  width:100%; font-family:inherit; font-weight:800;
+  font-size:clamp(13px,1.6vw,17px);
+  padding:10px 14px; border-radius:14px; border:2px solid #e2d7f2;
+  background:#fff; color:var(--ink); outline:none;
+}
+.th-title-input:focus{ border-color:var(--purple); }
+
+/* ---- หน้าตั้งค่า (แบบบึง — เฉพาะเสียงที่เกมนี้มีจริง) ---- */
+.settings-overlay{
+  position:fixed; inset:0; z-index:26000; display:none; align-items:center; justify-content:center;
+  background:rgba(50,40,90,.55); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); padding:16px;
+}
+.settings-overlay.show{ display:flex; }
+.settings-card{
+  background:#fff; border-radius:28px; width:min(94vw,440px); max-height:88dvh; overflow:auto;
+  padding:clamp(18px,4vw,30px); text-align:center; display:flex; flex-direction:column; gap:clamp(12px,2.4vh,18px);
+  box-shadow:0 14px 0 rgba(90,80,140,.28), 0 22px 40px rgba(40,30,90,.3);
+}
+.settings-card h2{ font-size:clamp(22px,5vw,34px); color:var(--ink); margin:0; }
+.set-group{
+  background:var(--cream); border-radius:18px; padding:clamp(12px,2.6vw,18px); text-align:left;
+  display:flex; flex-direction:column; gap:clamp(8px,1.6vh,14px);
+}
+.set-title{ font-weight:800; color:var(--ink); font-size:clamp(15px,3vw,20px); }
+.set-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.set-label{ font-weight:700; color:var(--ink-soft); font-size:clamp(13px,2.6vw,18px); }
+.set-slider{
+  -webkit-appearance:none; appearance:none; width:clamp(120px,42vw,210px); height:8px; border-radius:999px;
+  background:#e2d7f2; outline:none; accent-color:var(--purple); cursor:pointer;
+}
+.set-slider::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:22px; height:22px; border-radius:50%;
+  background:var(--purple); box-shadow:0 2px 5px rgba(0,0,0,.3); cursor:pointer; }
+.set-slider::-moz-range-thumb{ width:22px; height:22px; border:none; border-radius:50%;
+  background:var(--purple); box-shadow:0 2px 5px rgba(0,0,0,.3); cursor:pointer; }
+
+/* ============================================================
+   [กู้คืน] สเกลสนามเกม + ภาพตัวเลือก + กล่องโจทย์ + นาฬิกา + คะแนน + อีโมจิ
+   (ค่าล่าสุดทั้งหมด — อ้างอิงจอ 16:9 1280x720 ผ่าน --sscale)
+   ============================================================ */
+:root{
+  --sscale: 1;
+
+  /* ภาพตัวเลือกซ้าย-ขวา */
+  --imgSz: clamp(120px, min(calc(320px * var(--sscale)), 42vw), 460px);
+  --optSafe: 8px;
+
+  /* ปุ่มลอยมุมขวาล่าง */
+  --fabSz:  clamp(38px, 4.4vw, 44px);     /* เพดานเดียวกับ .iconbtn ของบึง */
+  --fabGap: 8px;                          /* .float-controls gap ของบึง */
+  --fabEdge: 12px;
+
+  /* นาฬิกากลางบน */
+  --clockTop:   calc(12px + env(safe-area-inset-top, 0px));
+  --clock-size: clamp(22px, 2.8vw, 30px);      /* .hud .value ของบึง */
+  --score-size: clamp(22px, 2.8vw, 30px);      /* ต้องอยู่ที่ :root ไม่งั้นนาฬิกาอ่านไม่เจอ */
+  /* pill ใน HUD: คะแนนกับเวลาใช้ค่าชุดเดียวกันเป๊ะ */
+  --hudPadY: 6px;
+  --hudPadL: 7px;
+  --hudPadR: 14px;
+  --hudGap:  9px;
+  --hudIco:  clamp(28px, 3.4vw, 36px);
+  --clockPadY:  calc(7px * var(--sscale));
+  --clockH:     calc(var(--clock-size) + var(--clockPadY) * 2);
+
+  /* กล่องโจทย์: ใต้นาฬิกา เกือบชิดแต่เห็นช่องว่างชัด */
+  --qGap:   clamp(18px, 3dvh, 46px);
+  --qTop:   calc(var(--clockTop) + var(--clockH) + var(--qGap));
+  --qPadY:  calc(12px * var(--sscale));
+  --qPadX:  calc(31px * var(--sscale));
+  --qFont:  clamp(29px, calc(91px * var(--sscale)), 120px);
+}
+
+/* ---- รูปตัวเลือก: ครอบตัดเป็นจตุรัสมุมมน (ตั้งต้น) หรือวงกลม ---- */
+.option.img > img{
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;              /* ครอบตัดให้เต็มกรอบ */
+  object-position: center;
+  border-radius: var(--optRadius, calc(var(--imgSz) * 0.16));
+  background: #fff;
+}
+
+/* ---- ภาพตัวเลือก: ขนาด + ตำแหน่ง จัดด้วย CSS ล้วน (responsive เรียลไทม์) ---- */
+.option.img{
+  width:  var(--imgSz) !important;
+  height: var(--imgSz) !important;
+  margin-left: calc(var(--imgSz) / -2);
+  margin-top:  calc(var(--imgSz) / -2);
+  top: clamp(
+        calc(var(--imgSz)/2 + var(--optSafe)),
+        60%,
+        calc(100% - var(--imgSz)/2 - var(--optSafe))
+      );
+}
+.option.img[data-side="left"]{
+  left: clamp(calc(var(--imgSz)/2 + var(--optSafe)), 14%, calc(100% - var(--imgSz)/2 - var(--optSafe)));
+}
+.option.img[data-side="right"]{
+  left: clamp(calc(var(--imgSz)/2 + var(--optSafe)), 86%, calc(100% - var(--imgSz)/2 - var(--optSafe)));
+}
+
+/* ---- นาฬิกา: กลางบน สีขาว ---- */
+#clock.clock-pill{
+  position: fixed !important;
+  top: var(--clockTop) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  z-index: 16000;
+  pointer-events: none;
+  font-size: var(--clock-size) !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 1000;
+  line-height: 1;
+  background: #fff !important;
+  color: var(--ink) !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: 999px;
+  padding: var(--clockPadY) calc(16px * var(--sscale)) !important;
+  box-shadow:
+    inset -4px -6px 10px rgba(140,150,180,.28),
+    inset  4px  6px 10px rgba(255,255,255,.9),
+    0 8px 16px -5px rgba(60,80,120,.35) !important;
+}
+
+/* ---- กล่องโจทย์: พื้นเหลือง ยึดกับข้อความ ไม่ทับนาฬิกา ---- */
+#questionBox{
+  top: var(--qTop) !important;
+  font-size: var(--qFont) !important;
+  background: var(--qbg, var(--yellow)) !important;   /* สีกล่องโจทย์ (ปรับได้ในหน้าปรับแต่งเกม) */
+  color: var(--ink) !important;
+  text-shadow: none !important;
+  padding: var(--qPadY) var(--qPadX) !important;
+  border-radius: calc(29px * var(--sscale)) !important;
+  box-shadow:
+    inset -5px -7px 12px rgba(0,0,0,.18),
+    inset  5px  7px 12px rgba(255,255,255,.55),
+    0 12px 24px -8px rgba(180,140,20,.55) !important;
+  max-width: 92vw;
+  white-space: pre-wrap;
+  line-height: 1.15;
+}
+#questionBox.pre-drop{ top: var(--qTop) !important; }
+/* ไม่มีข้อความ = ไม่มีกล่อง (กันแถบเหลืองเปล่าโผล่ก่อนคำจะมา) */
+#questionBox:empty{
+  display: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---- ช่องคะแนน: กล่องขาว + 💰 + ตัวเลขสีเดียวกับนาฬิกา ---- */
+.pill.gold{
+  --score-size: clamp(22px, 2.8vw, 30px) !important;   /* ทับค่าเดิม 42px + inline 28px จาก JS */
+  display: inline-flex !important;
+  align-items: center;
+  gap: var(--hudGap);
+  background: #fff !important;
+  border: none !important;
+  border-radius: 999px !important;
+  padding: var(--hudPadY) var(--hudPadR) var(--hudPadY) var(--hudPadL) !important;
+  min-width: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  white-space: nowrap;
+  box-shadow:
+    inset -4px -6px 10px rgba(140,150,180,.28),
+    inset  4px  6px 10px rgba(255,255,255,.9),
+    0 8px 16px -5px rgba(60,80,120,.35) !important;
+}
+.pill.gold .ico{
+  width:  var(--hudIco);
+  height: var(--hudIco);
+  display: inline-grid; place-items: center;
+  border-radius: 50%;
+  background: #fff2c2;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1;
+  box-shadow: inset 0 -2px 4px rgba(180,140,20,.25);
+}
+.pill.gold .num{
+  font-size: var(--score-size);
+  font-weight: 1000;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+/* ช่องคะแนนยังไม่มีตัวเลข = ไม่ต้องแสดงกล่อง (กันแถบขาวเปล่าก่อนเริ่มเกม) */
+.pill.gold:empty{
+  display: none !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---- อีโมจิผ่านด่าน: สเกลตามจอ ---- */
+.tap-target{
+  --bonus-size: max(45px, calc(105px * var(--sscale)));   /* -30% จากเดิม (150px -> 105px) */
+  font-size: var(--bonus-size) !important;
+}
+
+/* ============================================================
+   ปุ่มทั้งเกม — ลอกรูปทรง + การจัดวางจากเกมบึงหรรษา
+   · ปุ่มเมนู/หน้าต่าง = candy pill (มน 999px + เงาก้อน 6px กดแล้วยุบ)
+   · ปุ่มในเกม + ปุ่มลอย = iconbtn กระดาษ (มน 14px + ขอบ 2px)
+   · HUD: คะแนนซ้ายบน / ปุ่มขวาบน (แบบ topbar ของบึง)
+   ============================================================ */
+:root{
+  --paper:#fdf6e7; --paper-edge:#e9dcbf; --ink-old:#2b2118;
+  --bshadow:0 12px 24px -12px rgba(43,33,24,.35), 0 2px 0 rgba(43,33,24,.06);
+  --white-d: rgba(150,160,190,.55);
+}
+
+/* ---------- ปุ่ม candy (เมนู / วิธีเล่น / ตั้งค่า / คลังโจทย์ / จบด่าน) ---------- */
+.pbtn, .qb-btn,
+#enterBtn, #playBtn, #btnGuideStart, #guideBtn, #settingsBtn,
+#btnGuideCamera, #guideBack, #settingsClose, #startBtn,
+.btn, .btn.strong, .btn.ghost{
+  font-family: inherit; font-weight: 800; white-space: nowrap;
+  border: none !important;
+  border-radius: 999px !important;
+  cursor: pointer; letter-spacing: .01em;
+  display: inline-flex; align-items: center; justify-content: center; gap: .45em;
+  backdrop-filter: none !important;
+  transition: transform .07s, box-shadow .07s, filter .12s;
+}
+.pbtn:hover, .qb-btn:hover, .btn:hover{ filter: brightness(1.05); }
+
+/* เหลือง: เข้าสู่เกม / เริ่ม / เริ่มเกม */
+#enterBtn, #playBtn, #btnGuideStart{
+  background: var(--yellow) !important; color: var(--ink) !important;
+  box-shadow: 0 6px 0 var(--yellow-d), 0 10px 18px rgba(180,140,20,.22) !important;
+}
+#enterBtn:active, #playBtn:active, #btnGuideStart:active{
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--yellow-d), 0 3px 8px rgba(180,140,20,.25) !important;
+}
+#landing #playBtn{ box-shadow: 0 9px 0 var(--yellow-d), 0 14px 24px rgba(180,140,20,.25) !important; }
+#landing #playBtn:active{ transform: translateY(7px); box-shadow: 0 2px 0 var(--yellow-d) !important; }
+
+/* ฟ้า: วิธีเล่น / ตั้งค่า / กล้อง / ปุ่มปิดการ์ด / ปุ่มในคลังโจทย์ */
+#guideBtn, #settingsBtn, #btnGuideCamera, #guideBack, #settingsClose, .qb-btn{
+  background: var(--blue) !important; color: #fff !important;
+  box-shadow: 0 6px 0 var(--blue-d), 0 10px 18px rgba(40,70,120,.22) !important;
+}
+#guideBtn:active, #settingsBtn:active, #btnGuideCamera:active,
+#guideBack:active, #settingsClose:active, .qb-btn:active{
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--blue-d), 0 3px 8px rgba(40,70,120,.25) !important;
+}
+/* เปิดกล้องแล้ว -> เขียว (บอกสถานะ แบบบึง) */
+#btnGuideCamera.cam-on{
+  background: var(--green) !important;
+  box-shadow: 0 6px 0 var(--green-d), 0 10px 18px rgba(40,120,60,.22) !important;
+}
+#btnGuideCamera.cam-on:active{ box-shadow: 0 1px 0 var(--green-d) !important; }
+
+/* แดง: ล้างคลัง / ลบข้อ / ปิดหน้าต่าง */
+.qb-btn.danger, .qb-x, .qb-row .qb-del{
+  background: var(--red) !important; color:#fff !important; border:none !important;
+  box-shadow: 0 5px 0 var(--red-d), 0 9px 16px rgba(200,60,60,.22) !important;
+}
+.qb-btn.danger:active, .qb-x:active, .qb-row .qb-del:active{
+  transform: translateY(4px); box-shadow: 0 1px 0 var(--red-d) !important;
+}
+
+/* ขาว: ปุ่มหน้าภารกิจ / ปุ่มในป๊อปอัปจบด่าน */
+#startBtn, .btn, .btn.strong, .btn.ghost{
+  background:#fff !important; color: var(--ink) !important;
+  box-shadow: 0 6px 0 var(--white-d), 0 10px 18px rgba(60,80,120,.18) !important;
+}
+#startBtn:active, .btn:active{
+  transform: translateY(5px); box-shadow: 0 1px 0 var(--white-d) !important;
+}
+#startBtn{ padding: calc(12px * var(--sscale)) calc(28px * var(--sscale)) !important; }
+
+/* ---------- iconbtn: ลอกจากบึงตรง ๆ (เปลี่ยนพื้นเป็นสีขาว) ---------- */
+.iconbtn, .btn-mini, #muteBtn, #fsBtn{
+  appearance: none;
+  border: 2px solid rgba(150,160,190,.38) !important;
+  background: #fff !important;                    /* บึงใช้ --paper -> เปลี่ยนเป็นขาว */
+  color: var(--ink) !important;
+  width:  var(--fabSz) !important;
+  height: var(--fabSz) !important;
+  border-radius: 14px !important;
+  display: inline-grid !important;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--bshadow) !important;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+  flex-shrink: 0;
+  padding: 0 !important;
+  pointer-events: auto;
+}
+.iconbtn:hover, .btn-mini:hover, #muteBtn:hover, #fsBtn:hover{ transform: translateY(-1px); }
+.iconbtn:active, .btn-mini:active, #muteBtn:active, #fsBtn:active{
+  transform: translateY(1px);
+  box-shadow: 0 4px 10px -6px rgba(43,33,24,.4) !important;
+}
+.iconbtn.on, .btn-mini.on{                        /* กล้อง/เต็มจอ เปิดอยู่ (แบบ .iconbtn.on ของบึง) */
+  background: #eafaf0 !important;
+  border-color: var(--green) !important;
+  color: var(--green-d) !important;
+}
+.iconbtn:disabled, .btn-mini:disabled{ opacity:.55; cursor:not-allowed; }
+.iconbtn svg, .btn-mini svg{
+  width: 20px; height: 20px;     /* ขนาดไอคอนของบึง */
+  display: block;
+}
+/* สลับไอคอนตามสถานะ (แบบ .ic-on/.ic-off ของบึง) */
+#pauseBtn .ic-play{ display:none; }
+#pauseBtn.paused .ic-pause{ display:none; }
+#pauseBtn.paused .ic-play{ display:block; }
+#muteBtn .ic-off{ display:none; }
+#muteBtn.muted .ic-on{ display:none; }
+#muteBtn.muted .ic-off{ display:block; }
+#muteBtn.muted{ background:#fff6f1 !important; border-color:#e26a4f !important; color:#e26a4f !important; }
+
+/* ปุ่มลอยมุมขวาล่าง (float-controls ของบึง) */
+#muteBtn, #fsBtn{ right: var(--fabEdge) !important; }
+#muteBtn{ bottom: var(--fabEdge) !important; }
+#fsBtn{   bottom: calc(var(--fabEdge) + var(--fabSz) + var(--fabGap)) !important; }
+
+/* ---------- ตำแหน่ง HUD แบบบึง: คะแนนซ้ายบน / ปุ่มขวาบน ---------- */
+.hud{
+  flex-direction: row !important;          /* HUD(คะแนน+เวลา) ซ้าย | ปุ่ม ขวา — สลับลำดับใน HTML แล้ว */
+  gap: calc(12px * var(--sscale)) !important;
+}
+.hud .right .stack{ align-items: flex-start !important; }
+.hud .left > .stack > div{ gap: calc(8px * var(--sscale)) !important; }
+
+/* ============================================================
+   ผัง HUD / ปุ่มลอย / หน้าต่างหยุดพัก — ลอกจากเกมบึง
+   · ซ้ายบน: 💰 คะแนน + ⏰ นาฬิกา
+   · ขวาบน: ปุ่มหยุด + ปุ่มหน้าหลัก
+   · ขวาล่าง: กล้อง / เสียง / เต็มจอ (float-controls)
+   ============================================================ */
+
+/* ---- HUD: คะแนน+เวลา ซ้าย, ปุ่ม ขวา ---- */
+.hud{ flex-direction: row !important; align-items: flex-start !important; }
+.hud .right .stack{
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: calc(10px * var(--sscale)) !important;
+}
+.hud .left > .stack > div{ gap: calc(8px * var(--sscale)) !important; }
+
+/* ---- นาฬิกา: เป็น pill อยู่ข้างคะแนน (ไม่ลอยกลางบนแล้ว) ---- */
+#clock.clock-pill{
+  position: static !important;
+  transform: none !important;
+  top: auto !important; left: auto !important;
+  margin: 0 !important;
+  --clock-size: clamp(22px, 2.8vw, 30px) !important;  /* ทับ 40px/28px ที่ CSS เดิมตั้งบน #clock */
+  display: inline-flex !important;
+  align-items: center;
+  gap: var(--hudGap);
+  padding: var(--hudPadY) var(--hudPadR) var(--hudPadY) var(--hudPadL) !important;
+  font-size: var(--clock-size) !important;   /* = clamp เดียวกับ --score-size */
+}
+#clock.clock-pill::before{           /* ไอคอน ⏰ ในวงกลม (แบบ .pill.timer .ico ของบึง) */
+  content: "⏰";
+  width:  var(--hudIco);
+  height: var(--hudIco);
+  flex: none;
+  display: inline-grid; place-items: center;
+  border-radius: 50%;
+  background: #cfe9e3;
+  font-size: clamp(16px, 2vw, 22px);
+  line-height: 1;
+  box-shadow: inset 0 -2px 4px rgba(30,110,100,.25);
+}
+
+/* กล่องโจทย์ไม่ต้องหลบนาฬิกาแล้ว (นาฬิกาไปอยู่ HUD) */
+:root{ --qTop: max(10dvh, calc(var(--clockTop) + var(--clockH) + var(--qGap))); }
+
+/* ---- ปุ่มลอยมุมขวาล่าง: กล้อง / เสียง / เต็มจอ ---- */
+.float-controls{
+  position: fixed;
+  right:  calc(var(--fabEdge) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--fabEdge) + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column-reverse; gap: var(--fabGap);
+  z-index: 50000; pointer-events: auto;
+}
+.float-controls > .iconbtn{
+  position: static !important;
+  right: auto !important; bottom: auto !important;
+}
+/* ปุ่มกล้องโผล่เฉพาะตอนอยู่ในเกม (เหมือน HUD เดิม) */
+body:not(.in-game):not(.prestart) #camBtn{ display: none !important; }
+/* ปุ่ม ⏸ ใช้ได้เฉพาะตอนเกมเดินอยู่จริง (กันหน้าหยุดพักโผล่ตอนยังไม่เริ่ม) */
+body:not(.in-game) #pauseBtn{ display: none !important; }
+
+/* ---- หน้าต่างหยุดพัก (overlay ของบึง) ---- */
+.overlay{
+  position: fixed; inset: 0; z-index: 31000; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(50,40,90,.55);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  padding: 16px;
+}
+.overlay.active{ display: flex; }
+.overlay-card{
+  background: #fff; border-radius: 30px; text-align: center;
+  padding: clamp(22px,5vw,44px); max-width: 90vw;
+  box-shadow: 0 14px 0 rgba(90,80,140,.28), 0 22px 40px rgba(40,30,90,.3);
+  display: flex; flex-direction: column; gap: clamp(12px,2.6vh,22px); align-items: center;
+  animation: splashPop .35s cubic-bezier(.34,1.56,.64,1) both;
+}
+.overlay-card h2{ font-size: clamp(26px,6vw,48px); color: var(--ink); margin: 0; }
+.overlay-card p{ font-size: clamp(15px,3vw,21px); color: var(--ink-soft); font-weight: 600; margin: 0; }
+</style>
+</head>
+<body>
+
+<!-- ===== ตัวคูณสเกลสนามเกม (อ้างอิงจอ 16:9 1280x720) ===== -->
+<script>
+(function(){
+  var REF_W = 1280, REF_H = 720;
+  function setScale(){
+    var w = window.innerWidth  || document.documentElement.clientWidth  || REF_W;
+    var h = window.innerHeight || document.documentElement.clientHeight || REF_H;
+    var s = Math.min(w / REF_W, h / REF_H);       // ยึดด้านที่คับที่สุด
+    s = Math.min(1.6, Math.max(0.5, s));
+    document.documentElement.style.setProperty('--sscale', s.toFixed(4));
+  }
+  setScale();
+  window.addEventListener('resize', setScale, {passive:true});
+  window.addEventListener('orientationchange', setScale);
+})();
+</script>
+
+<!-- ==== AR Mirror ==== -->
+<video id="cameraMirror" playsinline muted></video>
+<canvas id="camCanvas"></canvas>
+
+<div id="game" aria-label="สนามเกม">
+  <div id="questionBox" aria-live="polite"></div>
+  <img id="qImg" alt="ภาพประกอบคำถาม" />
+</div>
+
+<!-- ===== Welcome (หน้าสุด) ===== -->
+<div id="welcome" role="dialog" aria-modal="true">
+  <div class="splash-wrap">
+    <img class="splash-banner" src="image/banner.png" alt="" onerror="this.style.display='none'">
+    <h1 class="game-title" style="display:none"></h1>
+    <button id="enterBtn" type="button">เข้าสู่เกม</button>
+  </div>
+</div>
+
+<!-- ===== Landing ===== -->
+<div id="landing" role="dialog" aria-modal="true" class="hide">
+  <img class="home-banner" src="image/banner.png" alt="" onerror="this.style.display='none'">
+  <h1 class="game-title" style="display:none"></h1>
+
+  <button class="levelBtn pbtn red" id="playBtn" type="button" data-level="2">▶️ เริ่มเกม</button>
+
+  <div id="qbHint"></div>
+
+  <div class="home-btns">
+    <button class="pbtn yellow" id="guideBtn" type="button">📖 วิธีเล่น</button>
+    <button class="pbtn" id="settingsBtn" type="button">⚙️ ตั้งค่า</button>
+  </div>
+</div>
+
+<!-- ===== หน้าตั้งค่า (แบบบึง) ===== -->
+<div class="settings-overlay" id="settingsOverlay">
+  <div class="settings-card">
+    <h2>⚙️ ตั้งค่าเกม</h2>
+
+    <!-- 1) เพิ่มโจทย์ -->
+    <div class="set-group">
+      <div class="set-title">📚 คลังโจทย์</div>
+      <div class="set-row">
+        <span class="set-label">โจทย์ในคลัง <b id="qbCountMini">0/30</b> ข้อ</span>
+        <button class="qb-btn" id="qbOpen" type="button">➕ เพิ่มโจทย์</button>
+      </div>
+    </div>
+
+    <!-- 2) ปรับแต่งเกม -->
+    <div class="set-group">
+      <div class="set-title">🎨 ปรับแต่งเกม</div>
+      <div class="set-row">
+        <span class="set-label">แบนเนอร์ / พื้นหลัง / เพลง <b id="thCountMini">0/3</b></span>
+        <button class="qb-btn" id="thOpen" type="button">🖌 ปรับแต่ง</button>
+      </div>
+    </div>
+
+    <!-- 3) เวลาจบเกม -->
+    <div class="set-group">
+      <div class="set-title">⏱ เวลาจบเกม</div>
+      <div class="set-row">
+        <span class="set-label" id="thStTime">2 นาที (120 วินาที)</span>
+        <div class="shape-seg" id="thTimeSeg">
+          <button class="qb-btn th-time" type="button" data-sec="60">60 วิ</button>
+          <button class="qb-btn th-time" type="button" data-sec="90">90 วิ</button>
+          <button class="qb-btn th-time" type="button" data-sec="120">120 วิ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4) ระดับเสียง -->
+    <div class="set-group">
+      <div class="set-title">🔊 เสียง</div>
+      <div class="set-row">
+        <span class="set-label">เสียงเอฟเฟกต์</span>
+        <input type="range" class="set-slider" id="sfxSlider" min="0" max="100" value="100" aria-label="ระดับเสียงเอฟเฟกต์">
+      </div>
+      <div class="set-row">
+        <span class="set-label">เพลงประกอบ</span>
+        <input type="range" class="set-slider" id="bgmSlider" min="0" max="100" value="100" aria-label="ระดับเสียงเพลงประกอบ">
+      </div>
+    </div>
+
+    <button class="pbtn green" id="settingsClose" type="button">เสร็จแล้ว ✓</button>
+  </div>
+</div>
+
+<!-- ===== หน้าต่างปรับแต่งเกม (แบนเนอร์ / พื้นหลัง / เพลง) ===== -->
+<div class="qb-overlay" id="thOverlay">
+  <div class="qb-card">
+    <div class="qb-head">
+      <div class="qb-title">🎨 ปรับแต่งเกม</div>
+      <button class="qb-x" id="thBack" type="button" aria-label="ปิด">✕</button>
+    </div>
+
+    <div class="qb-msg" id="thMsg"></div>
+
+    <div class="qb-list" id="thList">
+      <!-- หัวเกม: แบนเนอร์ หรือ ข้อความ -->
+      <div class="th-row th-col">
+        <div class="th-line">
+          <div class="th-prev" id="thPrevBanner"><img alt="" onerror="this.style.display='none'"></div>
+          <div class="th-info">
+            <div class="th-name">🏷 ชื่อเกม (แบนเนอร์ / ข้อความ)</div>
+            <div class="th-sub" id="thStBanner">ใช้ภาพตั้งต้น (image/banner.png)</div>
+          </div>
+          <div class="shape-seg" id="thTitleSeg">
+            <button class="shape-btn" type="button" data-mode="banner" title="ใช้รูปแบนเนอร์">🖼</button>
+            <button class="shape-btn" type="button" data-mode="text" title="ใช้ข้อความชื่อเกม">🔤</button>
+          </div>
+          <label class="qb-btn th-pick" id="thBannerPick">เลือกไฟล์
+            <input type="file" id="thBanner" accept="image/png,image/webp" hidden>
+          </label>
+          <button class="qb-btn danger th-del" id="thDelBanner" type="button" title="คืนค่าตั้งต้น">🗑</button>
+        </div>
+        <input type="text" class="th-title-input" id="thTitle" maxlength="40" placeholder="พิมพ์ชื่อเกม 1 บรรทัด เช่น คำศัพท์พาเพลิน" style="display:none">
+      </div>
+
+      <!-- พื้นหลัง -->
+      <div class="th-row">
+        <div class="th-prev" id="thPrevBg"><img alt="" onerror="this.style.display='none'"></div>
+        <div class="th-info">
+          <div class="th-name">🌄 พื้นหลังเกม</div>
+          <div class="th-sub" id="thStBg">ใช้ภาพตั้งต้น (image/bg.png)</div>
+        </div>
+        <label class="qb-btn th-pick">เลือกไฟล์
+          <input type="file" id="thBg" accept="image/png,image/webp" hidden>
+        </label>
+        <button class="qb-btn danger th-del" id="thDelBg" type="button" title="คืนค่าตั้งต้น">🗑</button>
+      </div>
+
+      <!-- เพลงประกอบ -->
+      <div class="th-row">
+        <div class="th-prev th-audio">🎵</div>
+        <div class="th-info">
+          <div class="th-name">🎶 เพลงประกอบ</div>
+          <div class="th-sub" id="thStBgm">ใช้เพลงตั้งต้น — รองรับเฉพาะ MP3</div>
+        </div>
+        <label class="qb-btn th-pick">เลือกไฟล์
+          <input type="file" id="thBgm" accept=".mp3,audio/mpeg" hidden>
+        </label>
+        <button class="qb-btn danger th-del" id="thDelBgm" type="button" title="คืนค่าตั้งต้น">🗑</button>
+      </div>
+
+      <!-- รูปทรงรูปตัวเลือก -->
+      <div class="th-row">
+        <div class="th-prev th-audio" id="thPrevShape">🔲</div>
+        <div class="th-info">
+          <div class="th-name">🔲 รูปทรงรูปตัวเลือก</div>
+          <div class="th-sub" id="thStShape">สี่เหลี่ยมมุมมน (ตั้งต้น)</div>
+        </div>
+        <div class="shape-seg" id="thShapeSeg">
+          <button class="shape-btn" type="button" data-shape="square" title="สี่เหลี่ยมมุมมน">
+            <span class="shape-ico sq"></span>
+          </button>
+          <button class="shape-btn" type="button" data-shape="circle" title="วงกลม">
+            <span class="shape-ico ci"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- สีกล่องโจทย์ -->
+      <div class="th-row">
+        <div class="th-prev th-color" id="thPrevColor"></div>
+        <div class="th-info">
+          <div class="th-name">🎨 สีกล่องโจทย์</div>
+          <div class="th-sub" id="thStColor">สีตั้งต้น (เหลือง)</div>
+        </div>
+        <input type="color" class="th-color-input" id="thColor" value="#ffcb3d" aria-label="เลือกสีกล่องโจทย์">
+        <button class="qb-btn danger th-del" id="thDelColor" type="button" title="คืนค่าตั้งต้น">🗑</button>
+      </div>
+
+      <!-- เปลี่ยนโบนัส -->
+      <div class="th-row th-col">
+        <div class="th-line">
+          <div class="th-prev th-audio" id="thPrevEmoji">💰</div>
+          <div class="th-info">
+            <div class="th-name">🎁 เปลี่ยนโบนัส</div>
+            <div class="th-sub" id="thStEmoji">โบนัสตั้งต้น (ถุงเงิน)</div>
+          </div>
+          <button class="qb-btn th-rand" id="thRandEmoji" type="button" title="สุ่มโบนัส">🎲</button>
+          <button class="qb-btn danger th-del" id="thDelEmoji" type="button" title="คืนค่าตั้งต้น">🗑</button>
+        </div>
+        <div class="emoji-grid" id="thEmojiGrid"></div>
+      </div>
+    </div>
+
+    <div class="qb-foot">
+      <div class="qb-actions">
+        <button class="pbtn green" id="thDone" type="button">เสร็จแล้ว ✓</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== หน้าต่างคลังโจทย์ (เต็มจอ) ===== -->
+<div class="qb-overlay" id="qbOverlay">
+  <div class="qb-card">
+    <div class="qb-head">
+      <div class="qb-title">📚 คลังโจทย์ <span class="qb-count" id="qbCount">0/30</span></div>
+      <button class="qb-x" id="qbBack" type="button" aria-label="ปิด">✕</button>
+    </div>
+
+    <div class="qb-form">
+      <input type="text" id="qbPrompt" placeholder="ข้อความโจทย์ เช่น sandwich" maxlength="80" autocomplete="off">
+      <label class="qb-file" id="qbImgLabel">🖼 เลือกภาพ *
+        <input type="file" id="qbImg" accept="image/png,image/webp" hidden>
+      </label>
+      <label class="qb-file" id="qbAudLabel">🔊 เลือกเสียง (MP3)
+        <input type="file" id="qbAud" accept=".mp3,audio/mpeg" hidden>
+      </label>
+      <button class="qb-btn" id="qbAdd" type="button">➕ เพิ่ม</button>
+    </div>
+    <div class="qb-msg" id="qbMsg"></div>
+
+    <div class="qb-list" id="qbList"></div>
+
+    <div class="qb-foot">
+      <div class="qb-actions">
+        <button class="qb-btn qb-tip" id="qbExport" type="button"
+                title="ดาวน์โหลดโจทย์ + การปรับแต่งเกมทั้งหมดเป็นไฟล์เดียว เก็บไว้กันหาย"
+                data-tip="ดาวน์โหลดทั้งคลังโจทย์ (ข้อความ + ภาพ + เสียง) และการปรับแต่งเกม (แบนเนอร์ พื้นหลัง เพลง สี โบนัส รูปทรง) เป็นไฟล์เดียว — หากไม่ได้เปิดเกมเกิน 7 วัน ข้อมูลอาจถูกลบอัตโนมัติ">
+          ⬇️ สำรอง
+        </button>
+        <label class="qb-btn qb-tip" id="qbImportLabel"
+               title="เปิดไฟล์สำรอง เพื่อกู้คืนโจทย์และการปรับแต่งเกม"
+               data-tip="เปิดไฟล์สำรองที่เคยดาวน์โหลดไว้ — โจทย์จะถูกเพิ่มรวมกับของเดิม ส่วนการปรับแต่งเกมจะถูกแทนที่ด้วยของในไฟล์">
+          ⬆️ นำเข้า
+          <input type="file" id="qbImport" accept="application/json,.json" hidden>
+        </label>
+        <button class="qb-btn danger" id="qbClear" type="button">🗑 ล้างทั้งหมด</button>
+        <button class="pbtn green" id="qbDone" type="button">เสร็จแล้ว ✓</button>
+      </div>
+      <div class="qb-note">
+        <div>⚠️ <b>หากไม่ได้เปิดเกมนานเกิน 7 วัน ข้อมูลอาจถูกเบราว์เซอร์ลบอัตโนมัติ</b></div>
+        <div>กด <b>สำรอง</b> เพื่อเก็บไฟล์ไว้ (รวมโจทย์ ภาพ เสียง และการปรับแต่งเกมทั้งหมด) ใช้กู้คืน ย้ายเครื่อง</div>
+      </div>
+      <div class="qb-usage" id="qbUsage"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ภารกิจ / หน้าเริ่ม ===== -->
+<div id="startScreen">
+  <div id="startTitle">ภารกิจ : เลือกวงกลมคำตอบจำแนกสิ่งมีชีวิตให้ถูกต้อง</div>
+  <button id="startBtn">เริ่ม</button>
+  <div id="countdown">3</div>
+</div>
+
+<!-- ===== คู่มือ ===== -->
+<div id="guideScreen">
+  <div class="guide-card">
+    <div class="guide-title">วิธีเล่น 🎮</div>
+    <ol class="guide-steps">
+      <li><b>โหมดปกติ:</b> แตะ/คลิกที่ภาพคำตอบให้ตรงกับโจทย์</li>
+      <li><b>โหมดกล้อง 📷:</b> กดปุ่ม 📷 มุมซ้ายบน แล้วใช้<b>มือ</b>แตะที่ภาพคำตอบ</li>
+      <li>ตอบถูกได้คะแนน — ตอบให้ได้มากที่สุดก่อนหมดเวลา</li>
+    </ol>
+    <div class="guide-actions">
+      <button class="pbtn" id="btnGuideCamera" type="button">📷 เปิดกล้อง</button>
+      <button class="pbtn green" id="btnGuideStart" type="button" style="display:none">▶ เริ่มเกม</button>
+      <button class="pbtn green" id="guideBack" type="button">เข้าใจแล้ว ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== HUD ===== -->
+<div class="hud">
+  <div class="right">
+    <div class="stack" style="align-items:flex-start">
+      <!-- นาฬิกาจับเวลาถูกแทรกตรงนี้ด้วย JS (แทนที่คำว่า "คะแนน" เดิม) -->
+      <div id="goldWrap" class="pill gold" aria-live="polite" title="คะแนน"></div>
+    </div>
+  </div>
+  <div class="left">
+    <div class="stack">
+      <div style="display:flex; gap:8px;">
+        <button id="pauseBtn" class="btn-mini iconbtn" title="พัก / เล่นต่อ" aria-label="Pause">
+          <svg class="ic-pause" width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"></rect><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"></rect></svg>
+          <svg class="ic-play" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 4.5v15l13-7.5z" fill="currentColor"></path></svg>
+        </button>
+        <button id="quickRestart" class="btn-mini iconbtn" title="กลับเมนูหลัก" aria-label="Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== แถบเวลา ===== -->
+<div id="timebarWrap"><div id="timebar"></div></div>
+<div id="flash"></div>
+<div id="roundToast"></div>
+<img id="ansImg" src="" alt="answer background">
+
+<!-- ===== ป๊อปอัปจบด่าน ===== -->
+<div id="overlay" style="visibility:hidden; opacity:0; transition:.25s; position:fixed; inset:0; display:grid; place-items:center; background:rgba(0,0,0,.55); z-index:9999">
+  <div class="result-panel">
+    <div class="badge" id="scoreBadge" aria-hidden="true">🏆</div>
+    <h1 class="result-title" id="endTitle">หมดเวลา</h1>
+
+<div class="result-metrics">
+  <div class="metric">
+    <div class="label">คะแนน</div>
+    <div class="value"><b id="finalScore">0</b></div>
+  </div>
+</div>
+
+    <div class="result-actions">
+      <button class="btn strong" id="restartBtn">เริ่มใหม่</button>
+      <button class="btn ghost" id="selectLevelBtn">กลับสู่หน้าหลัก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== เสียง ===== -->
+<audio id="hitSound" preload="auto" src="image/correct.mp3"></audio>
+<audio id="winSound" preload="auto" src="image/win.mp3"></audio>
+<audio id="bgm" preload="auto" loop src="image/bgm.mp3"></audio>
+<audio id="selectSound" preload="auto" src="image/select.mp3"></audio>
+<audio id="eatSound" preload="auto" src="image/bonus.mp3"></audio>
+<audio id="voiceAudio" preload="auto"></audio>
+<audio id="wrongSound" preload="auto" src="image/wrong.mp3"></audio>
+
+<!-- ===== ปุ่ม Mute / Fullscreen ===== -->
+<div class="float-controls">
+<button id="camBtn" class="iconbtn" title="เปิด/ปิดกล้อง" aria-label="Camera">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+</button>
+<button id="muteBtn" class="iconbtn" aria-pressed="false" title="ปรับเสียงเพลงพื้นหลัง" aria-label="Mute">
+  <svg class="ic-on"  width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+  <svg class="ic-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+</button>
+<button id="fsBtn" class="iconbtn" aria-pressed="false" title="เต็มจอ" aria-label="Fullscreen">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V3h4"></path><path d="M21 7V3h-4"></path><path d="M3 17v4h4"></path><path d="M21 17v4h-4"></path></svg>
+</button>
+</div>
+
+<!-- ===== หน้าต่างหยุดพัก (ลอกจากบึง) ===== -->
+<div class="overlay" id="pauseOverlay">
+  <div class="overlay-card">
+    <h2>⏸ หยุดพัก</h2>
+    <p>กดเล่นต่อเพื่อทำโจทย์กันต่อนะ!</p>
+    <button class="pbtn green" id="resumeBtn" type="button">▶ เล่นต่อ</button>
+    <button class="pbtn" id="quitBtn" type="button">🏠 กลับหน้าแรก</button>
+  </div>
+</div>
+
+<!-- ===== คลังโจทย์ (IndexedDB) + ระบบสุ่มโจทย์/ตัวลวงแบบ bag ===== -->
+<script>
+window.QB = (function(){
+  "use strict";
+  /* ชื่อฐานข้อมูลผูกกับ "ที่อยู่ของไฟล์" (โฟลเดอร์ + ชื่อไฟล์)
+     -> ก็อปโฟลเดอร์/เปลี่ยนชื่อไฟล์ html = ได้คลังเปล่าใหม่ ไม่ปนกับของเดิม
+     -> ถ้าย้าย/เปลี่ยนชื่อทีหลัง ให้กู้ด้วยไฟล์สำรอง (สำรอง -> นำเข้า) */
+  const APP_KEY = (function(){
+    try{
+      let p = decodeURIComponent(location.pathname || '/');
+      if(p.endsWith('/')) p += 'index.html';       // เปิดเป็นโฟลเดอร์ = index.html
+      return p;
+    }catch(_){ return '/index.html'; }
+  })();
+  const DB_NAME='khruujaidee-qbank@' + APP_KEY, STORE='items', TSTORE='theme', VER=2;
+  const MAX_ITEMS = 30;
+  const MAX_SIDE  = 2000;          // ย่อภาพถ้าด้านยาวเกินนี้ (คงชนิดไฟล์เดิม)
+
+  let dbp=null, BANK=[], objUrls=[];
+
+  /* ---------- IndexedDB ---------- */
+  function open(){
+    if(dbp) return dbp;
+    dbp = new Promise((res,rej)=>{
+      const rq = indexedDB.open(DB_NAME, VER);
+      rq.onupgradeneeded = ()=>{
+        const db = rq.result;
+        if(!db.objectStoreNames.contains(STORE)){
+          db.createObjectStore(STORE, { keyPath:'id', autoIncrement:true });
+        }
+        if(!db.objectStoreNames.contains(TSTORE)){          // ธีมเกม: แบนเนอร์ / พื้นหลัง / เพลง
+          db.createObjectStore(TSTORE, { keyPath:'key' });
+        }
+      };
+      rq.onsuccess = ()=>res(rq.result);
+      rq.onerror   = ()=>rej(rq.error);
+    });
+    return dbp;
+  }
+  async function tx(mode){ const db = await open(); return db.transaction(STORE, mode).objectStore(STORE); }
+  function wrap(rq){ return new Promise((res,rej)=>{ rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); }
+
+  async function rawAll(){ const st = await tx('readonly'); return await wrap(st.getAll()); }
+  async function rawAdd(rec){ const st = await tx('readwrite'); return await wrap(st.add(rec)); }
+  async function rawDel(id){ const st = await tx('readwrite'); return await wrap(st.delete(id)); }
+  async function rawClear(){ const st = await tx('readwrite'); return await wrap(st.clear()); }
+
+  /* ---------- ย่อภาพ (คง PNG/WebP + alpha) ---------- */
+  function drawToBlob(src, sw, sh, type){
+    const long = Math.max(sw, sh);
+    if(long <= MAX_SIDE) return null;               // เล็กพออยู่แล้ว
+    const k = MAX_SIDE / long;
+    const w = Math.round(sw*k), h = Math.round(sh*k);
+    const cv = document.createElement('canvas'); cv.width=w; cv.height=h;
+    cv.getContext('2d').drawImage(src, 0, 0, w, h);
+    return new Promise(r=> cv.toBlob(r, type, .92));
+  }
+  async function shrinkImage(file){
+    const type = (file.type === 'image/webp') ? 'image/webp' : 'image/png';
+    // ทาง A: createImageBitmap (เร็ว) — มีบนเบราว์เซอร์ใหม่
+    if(typeof createImageBitmap === 'function'){
+      try{
+        const bmp = await createImageBitmap(file);
+        const out = await drawToBlob(bmp, bmp.width, bmp.height, type);
+        bmp.close?.();
+        return out || file;
+      }catch(_){ /* ตกไปทาง B */ }
+    }
+    // ทาง B: <img> + canvas (Safari/iPadOS เก่าที่ไม่มี createImageBitmap)
+    try{
+      const url = URL.createObjectURL(file);
+      const blob = await new Promise((res)=>{
+        const im = new Image();
+        im.onload = async ()=>{
+          try{ res(await drawToBlob(im, im.naturalWidth, im.naturalHeight, type)); }
+          catch(_){ res(null); }
+          URL.revokeObjectURL(url);
+        };
+        im.onerror = ()=>{ URL.revokeObjectURL(url); res(null); };
+        im.src = url;
+      });
+      return blob || file;
+    }catch(_){ return file; }
+  }
+
+  /* ---------- BANK (runtime) ---------- */
+  function revokeAll(){ objUrls.forEach(u=>{ try{ URL.revokeObjectURL(u) }catch(_){} }); objUrls=[]; }
+
+  async function reload(){
+    const rows = await rawAll();
+    revokeAll();
+    BANK = rows.map(r=>{
+      const imgUrl = URL.createObjectURL(r.imgBlob); objUrls.push(imgUrl);
+      let audioUrl = null;
+      if(r.audioBlob){ audioUrl = URL.createObjectURL(r.audioBlob); objUrls.push(audioUrl); }
+      return { id:r.id, prompt:r.prompt||'', imgUrl, audioUrl };
+    });
+    resetBags();
+    document.dispatchEvent(new CustomEvent('qbank:change', { detail:{ count: BANK.length } }));
+    return BANK;
+  }
+
+  /* รับเฉพาะไฟล์เสียง MP3 (ฟอร์แมตเดียวที่เล่นได้ทุกเบราว์เซอร์) */
+  function checkMp3(file){
+    if(!file) return null;
+    const okType = /audio\/(mpeg|mp3)/i.test(file.type || '');
+    const okName = /\.mp3$/i.test(file.name || '');
+    if(!okType && !okName) throw new Error('ไฟล์เสียงต้องเป็น MP3 เท่านั้น');
+    return file;
+  }
+
+  async function add(prompt, imgFile, audioFile){
+    if(!imgFile) throw new Error('ต้องมีภาพ');
+    if(BANK.length >= MAX_ITEMS) throw new Error('เพิ่มได้สูงสุด '+MAX_ITEMS+' ข้อ');
+    checkMp3(audioFile);
+    const imgBlob = await shrinkImage(imgFile);
+    const rec = {
+      prompt: String(prompt||'').trim(),
+      imgBlob, imgType: imgBlob.type || 'image/png',
+      audioBlob: audioFile || null,
+      audioType: audioFile ? (audioFile.type||'audio/mpeg') : null,
+      createdAt: Date.now()
+    };
+    await rawAdd(rec);
+    return await reload();
+  }
+  async function remove(id){ await rawDel(id); return await reload(); }
+  async function clearAll(){ await rawClear(); return await reload(); }
+
+  /* ---------- bag: โจทย์ (ใช้จนหมดก่อนวนใหม่) ---------- */
+  const shuf = a=>{ const A=a.slice(); for(let i=A.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [A[i],A[j]]=[A[j],A[i]] } return A };
+  let qOrder=[], qIdx=0, qLast=null;
+  let dOrder=[], dIdx=0;
+  let recent=new Set();          // {คำตอบถูก, ตัวลวง} ของรอบที่แล้ว
+
+  function resetBags(){ qOrder=[]; qIdx=0; qLast=null; dOrder=[]; dIdx=0; recent=new Set(); }
+
+  function nextQuestion(){
+    if(!BANK.length) return null;
+    if(qIdx >= qOrder.length){
+      qOrder = shuf(BANK.map(b=>b.id));
+      if(BANK.length>1 && qOrder[0]===qLast){ [qOrder[0],qOrder[1]]=[qOrder[1],qOrder[0]]; }  // กันซ้ำคาบเกี่ยว
+      qIdx = 0;
+    }
+    const id = qOrder[qIdx++]; qLast = id;
+    return BANK.find(b=>b.id===id) || null;
+  }
+
+  function refillD(){ dOrder = shuf(BANK.map(b=>b.id)); dIdx = 0; }
+
+  /* ตัวลวง: กินจาก bag จนหมดก่อนวนใหม่ + ห้ามชนคำตอบถูก และห้ามซ้ำของรอบที่แล้ว */
+  function nextDistractor(correctId){
+    const n = BANK.length;
+    if(n < 2) return null;
+    for(let pass=0; pass<3; pass++){
+      const blocked = (pass < 2) ? recent : new Set();   // ผ่อนกฎเฉพาะรอบสุดท้าย (กรณีข้อน้อยมาก)
+      for(let k=dIdx; k<dOrder.length; k++){
+        const id = dOrder[k];
+        if(id === correctId) continue;
+        if(blocked.has(id))  continue;
+        [dOrder[dIdx], dOrder[k]] = [dOrder[k], dOrder[dIdx]];   // ดึงตัวที่ใช้ได้มาใช้ (ตัวที่ข้ามยังอยู่ใน bag)
+        dIdx++;
+        recent = new Set([correctId, id]);
+        return BANK.find(b=>b.id===id) || null;
+      }
+      refillD();     // bag หมด -> สับใหม่
+    }
+    const alt = BANK.filter(b=>b.id!==correctId);
+    const pick = alt[(Math.random()*alt.length)|0] || null;
+    if(pick) recent = new Set([correctId, pick.id]);
+    return pick;
+  }
+
+  /* ---------- export / import ---------- */
+  const b64 = blob => new Promise(res=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.readAsDataURL(blob); });
+  const unb64 = (data, type)=>{ const bin=atob(data); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Blob([u], {type}); };
+
+  async function exportJSON(){
+    const rows = await rawAll();
+    const items = [];
+    for(const r of rows){
+      items.push({
+        prompt: r.prompt || '',
+        img:   { type: r.imgBlob.type || 'image/png', data: await b64(r.imgBlob) },
+        audio: r.audioBlob ? { type: r.audioBlob.type || 'audio/mpeg', data: await b64(r.audioBlob) } : null
+      });
+    }
+    // ธีมเกม (แบนเนอร์ / พื้นหลัง / เพลง / สีกล่องโจทย์ / โบนัส / รูปทรง)
+    const st = await ttx('readonly');
+    const trows = await wrap(st.getAll());
+    const theme = {};
+    for(const r of trows){
+      if(THEME_KEYS.includes(r.key) && r.blob){
+        theme[r.key] = { type: r.blob.type || '', data: await b64(r.blob) };
+      }else if(VALUE_KEYS.includes(r.key) && r.value){
+        theme[r.key] = r.value;
+      }
+    }
+    return JSON.stringify({ v:2, app:'khruujaidee-qbank', items, theme }, null, 0);
+  }
+
+  async function importJSON(text){
+    const obj = JSON.parse(text);
+    if(!obj || !Array.isArray(obj.items)) throw new Error('ไฟล์ไม่ถูกต้อง');
+    let added = 0;
+    for(const it of obj.items){
+      if(BANK.length + added >= MAX_ITEMS) break;
+      if(!it?.img?.data) continue;
+      await rawAdd({
+        prompt: String(it.prompt||''),
+        imgBlob: unb64(it.img.data, it.img.type||'image/png'),
+        imgType: it.img.type||'image/png',
+        audioBlob: it.audio?.data ? unb64(it.audio.data, it.audio.type||'audio/mpeg') : null,
+        audioType: it.audio?.type || null,
+        createdAt: Date.now()
+      });
+      added++;
+    }
+
+    // ธีม (ไฟล์สำรองรุ่นเก่าไม่มี -> ข้าม)
+    let themeCount = 0;
+    if(obj.theme && typeof obj.theme === 'object'){
+      const st = await ttx('readwrite');
+      for(const k of Object.keys(obj.theme)){
+        const v = obj.theme[k];
+        if(THEME_KEYS.includes(k) && v?.data){
+          await wrap(st.put({ key:k, blob: unb64(v.data, v.type||''), type: v.type||'', at: Date.now() }));
+          themeCount++;
+        }else if(VALUE_KEYS.includes(k) && typeof v === 'string'){
+          await wrap(st.put({ key:k, value: v, at: Date.now() }));
+          themeCount++;
+        }
+      }
+    }
+
+    await reload();
+    await themeLoad();
+    return { added, themeCount };
+  }
+
+  /* ---------- ธีมเกม: banner / bg / bgm (ไม่ใส่ = ใช้ของตั้งต้นใน image/) ---------- */
+  const THEME_KEYS = ['banner','bg','bgm'];              // ไฟล์
+  const VALUE_KEYS = ['qcolor','emoji','shape','titlemode','title','duration'];
+  const DEF = { qcolor:'#ffcb3d', emoji:'💰', shape:'square', titlemode:'banner', title:'', duration:'120' };
+  let THEME = { banner:null, bg:null, bgm:null, ...DEF };
+  let themeUrls = [];
+
+  async function ttx(mode){ const db = await open(); return db.transaction(TSTORE, mode).objectStore(TSTORE); }
+
+  const themeCache = {};   // key -> { at, url }  (ใช้ซ้ำถ้าไฟล์ไม่เปลี่ยน -> เพลงไม่เริ่มใหม่ตอนแก้สี/โบนัส)
+
+  async function themeLoad(){
+    const st = await ttx('readonly');
+    const rows = await wrap(st.getAll());
+    THEME = { banner:null, bg:null, bgm:null, ...DEF };
+    const seen = new Set();
+    for(const r of rows){
+      if(THEME_KEYS.includes(r.key) && r.blob){
+        seen.add(r.key);
+        const c = themeCache[r.key];
+        if(c && c.at === r.at){
+          THEME[r.key] = c.url;                       // ไฟล์เดิม -> ใช้ URL เดิม
+        }else{
+          if(c){ try{ URL.revokeObjectURL(c.url) }catch(_){} }
+          const u = URL.createObjectURL(r.blob);
+          themeCache[r.key] = { at: r.at, url: u };
+          THEME[r.key] = u;
+        }
+      } else if(VALUE_KEYS.includes(r.key) && r.value){
+        THEME[r.key] = r.value;
+      }
+    }
+    // ไฟล์ที่ถูกลบ -> คืน URL
+    for(const k of Object.keys(themeCache)){
+      if(!seen.has(k)){
+        try{ URL.revokeObjectURL(themeCache[k].url) }catch(_){}
+        delete themeCache[k];
+      }
+    }
+    applyTheme();
+    document.dispatchEvent(new CustomEvent('theme:change', { detail:{ ...THEME } }));
+    return THEME;
+  }
+
+  /* ตั้งค่าที่ไม่ใช่ไฟล์: สีกล่องโจทย์ / อีโมจิ */
+  async function themeSetValue(key, value){
+    if(!VALUE_KEYS.includes(key)) throw new Error('ค่าไม่ถูกต้อง');
+    const st = await ttx('readwrite');
+    await wrap(st.put({ key, value: String(value), at: Date.now() }));
+    return await themeLoad();
+  }
+
+  async function themeSet(key, file){
+    if(!THEME_KEYS.includes(key) || !file) throw new Error('ไฟล์ไม่ถูกต้อง');
+    let blob = file;
+    if(key === 'banner' || key === 'bg') blob = await shrinkImage(file);
+    if(key === 'bgm') checkMp3(file);
+    const st = await ttx('readwrite');
+    await wrap(st.put({ key, blob, type: blob.type || '', at: Date.now() }));
+    return await themeLoad();
+  }
+
+  async function themeClear(key){
+    const st = await ttx('readwrite');
+    if(key) await wrap(st.delete(key)); else await wrap(st.clear());
+    return await themeLoad();
+  }
+
+  /* ปรับขนาดชื่อเกมให้พอดีพื้นที่แบนเนอร์ (ใหญ่สุดเท่าที่ไม่ล้น) */
+  function fitTitles(){
+    document.querySelectorAll('.game-title').forEach(el=>{
+      if(el.style.display === 'none') return;
+      const home = el.closest('#landing');
+      const w = window.innerWidth || 1280;
+      const h = window.innerHeight || 720;
+      // พื้นที่เท่าแบนเนอร์: welcome = min(96vw,1260px) | landing = 60dvw
+      const boxW = home ? Math.min(w * 0.62, 1100) : Math.min(w * 0.96, 1260);
+      const boxH = home ? h * 0.34 : h * 0.55;
+      let size = Math.min(boxH, boxW * 0.24, home ? 190 : 240);   // เพดานเริ่มต้น
+      size = Math.max(24, size);
+      el.style.fontSize = size + 'px';
+      el.style.maxWidth = boxW + 'px';
+      // หดลงจนไม่ล้นกรอบ
+      let guard = 80;
+      while(guard-- > 0 && size > 22 && el.scrollWidth > boxW){
+        size = Math.max(22, size * 0.94);
+        el.style.fontSize = size + 'px';
+      }
+    });
+  }
+  let fitT = null;
+  window.addEventListener('resize', ()=>{ clearTimeout(fitT); fitT = setTimeout(fitTitles, 120); }, { passive:true });
+  window.addEventListener('orientationchange', ()=> setTimeout(fitTitles, 200));
+
+  /* ใส่ธีมลงหน้าเกมจริง */
+  function applyTheme(){
+    // หัวเกม: ใช้ "แบนเนอร์" หรือ "ข้อความชื่อเกม"
+    const useText = (THEME.titlemode === 'text');
+    const title   = (THEME.title || '').trim() || 'ชื่อเกมของคุณครู';
+    document.querySelectorAll('.game-title').forEach(el=>{
+      el.textContent = title;
+      el.style.display = useText ? '' : 'none';
+    });
+    if(useText) requestAnimationFrame(fitTitles);
+    document.querySelectorAll('.splash-banner, .home-banner').forEach(img=>{
+      img.style.display = useText ? 'none' : '';
+    });
+    // สีกล่องโจทย์ + โบนัสเดียวทั้งเกม + รูปทรงการครอบตัดรูปตัวเลือก
+    document.documentElement.style.setProperty('--qbg', THEME.qcolor || DEF.qcolor);
+    window.__GAME_EMOJI = THEME.emoji || DEF.emoji;
+    const shape = (THEME.shape === 'circle') ? 'circle' : 'square';
+    document.documentElement.style.setProperty('--optRadius', shape === 'circle' ? '50%' : 'calc(var(--imgSz) * 0.16)');
+    // เวลาจบเกม (วินาที -> ms)
+    const secs = parseInt(THEME.duration, 10);
+    window.GAME_DURATION_MS = ([60,90,120].includes(secs) ? secs : 120) * 1000;
+    if (typeof window.__refreshClockIdle === 'function') window.__refreshClockIdle();
+    // แบนเนอร์ (หน้า welcome + หน้าเลือกด่าน) — ไม่แตะ display (โหมดหัวเกมเป็นคนคุม)
+    document.querySelectorAll('.splash-banner, .home-banner').forEach(img=>{
+      const src = THEME.banner || 'image/banner.png';
+      if(img.getAttribute('src') !== src) img.src = src;
+    });
+    // พื้นหลัง (body / welcome / landing / คู่มือ)
+    let st = document.getElementById('themeStyle');
+    if(!st){ st = document.createElement('style'); st.id='themeStyle'; document.head.appendChild(st); }
+    st.textContent = THEME.bg
+      ? `body, #welcome, #landing, #guideScreen{ background-image: url("${THEME.bg}") !important; }`
+      : '';
+    // เพลงประกอบ (แทนที่ image/bgm.mp3)
+    const bgmEl = document.getElementById('bgm');
+    if(bgmEl){
+      const want = THEME.bgm || 'image/bgm.mp3';
+      const cur  = bgmEl.getAttribute('src');
+      if(cur !== want){
+        const wasPlaying = !bgmEl.paused;
+        try{
+          bgmEl.pause();
+          bgmEl.setAttribute('src', want);
+          bgmEl.load();
+          if(wasPlaying) bgmEl.play()?.catch(()=>{});
+        }catch(_){}
+      }
+    }
+  }
+
+  async function usage(){
+    try{ const e = await navigator.storage.estimate(); return { used:e.usage||0, quota:e.quota||0 }; }
+    catch(_){ return { used:0, quota:0 }; }
+  }
+
+  // ขอสิทธิ์เก็บถาวร (ลดโอกาสถูกเบราว์เซอร์ล้างอัตโนมัติ)
+  try{ navigator.storage?.persist?.(); }catch(_){}
+
+  reload().catch(()=>{ document.dispatchEvent(new CustomEvent('qbank:change', { detail:{ count:0 } })); });
+  themeLoad().catch(()=>{});
+
+  return {
+    MAX_ITEMS,
+    get bank(){ return BANK; },
+    get count(){ return BANK.length; },
+    get ready(){ return BANK.length >= 2; },
+    reload, add, remove, clearAll,
+    nextQuestion, nextDistractor, resetBags,
+    exportJSON, importJSON, usage,
+    get theme(){ return { ...THEME }; },
+    THEME_DEFAULTS: DEF,
+    themeSet, themeSetValue, themeClear, themeLoad, applyTheme
+  };
+})();
+</script>
+
+<!-- ===== flow แบบบึง: เลือกด่าน -> วิธีเล่น (+ปุ่มกล้อง) -> เริ่มเกม -> นับถอยหลัง ===== -->
+<script>
+window.addEventListener('load', function(){
+  const guide       = document.getElementById('guideScreen');
+  const startScreen = document.getElementById('startScreen');
+  const startBtn    = document.getElementById('startBtn');
+  const guideBack   = document.getElementById('guideBack');
+  const gStart      = document.getElementById('btnGuideStart');
+  const gCam        = document.getElementById('btnGuideCamera');
+  const camBtn      = document.getElementById('camBtn');   // ปุ่มกล้องเดิมบน HUD
+  if(!guide || !startScreen || !startBtn) return;
+
+  // ---- ปุ่มกล้องในการ์ด: สั่งงานปุ่มกล้องเดิม + sync สถานะ ----
+  function camIsOn(){ return !!(camBtn && camBtn.classList.contains('on')); }
+  function syncCam(){
+    if(!gCam || !camBtn) return;
+    const on = camIsOn();
+    gCam.classList.toggle('cam-on', on);
+    gCam.textContent = on ? '📷 กล้อง: เปิด' : '📷 เปิดกล้อง';
+    gCam.disabled = !!camBtn.disabled;
+  }
+  if(camBtn){
+    gCam?.addEventListener('click', ()=>{ camBtn.click(); });
+    // ปุ่มกล้องเดิมเปลี่ยนข้อความเมื่อเปิด/ปิดสำเร็จ -> sync ตาม
+    new MutationObserver(syncCam).observe(camBtn, {childList:true, characterData:true, subtree:true, attributes:true});
+  }else if(gCam){
+    gCam.style.display = 'none';
+  }
+
+  // ---- โหมดการ์ด: info (มาจากเมนู) / prestart (มาจากเลือกด่าน) ----
+  function setMode(mode){
+    const pre = (mode === 'prestart');
+    if(gStart)    gStart.style.display    = pre ? 'inline-flex' : 'none';
+    if(guideBack) guideBack.style.display = pre ? 'none' : 'inline-flex';
+    syncCam();
+  }
+  setMode('info');
+  guideBack?.addEventListener('click', ()=>{ setMode('info'); });   // กลับเมนู = โหมด info เสมอ
+
+  // ---- เลือกด่าน -> แสดงการ์ดวิธีเล่นแทนหน้าเริ่ม (listener นี้รันหลัง handler เดิม) ----
+  document.querySelectorAll('.levelBtn').forEach(btn=>{
+    if(btn.id === 'guideBtn') return;
+    btn.addEventListener('click', ()=>{
+      startScreen.style.display = 'none';   // ยังไม่โชว์หน้าเริ่ม/นับถอยหลัง
+      setMode('prestart');
+      guide.style.display = 'flex';
+    });
+  });
+
+  // ---- ปุ่ม "เริ่มเกม" ในการ์ด -> ปิดการ์ด แล้วเข้าสู่หน้าเริ่ม + นับถอยหลัง (ของเดิม) ----
+  gStart?.addEventListener('click', ()=>{
+    guide.style.display = 'none';
+    setMode('info');
+    startScreen.style.display = 'flex';
+    if(typeof unlockAllAudio === 'function') unlockAllAudio();   // iOS: กันเสียงเงียบถ้าข้ามหน้า welcome
+    startBtn.click();                       // handler เดิม: นับ 3 -> startGame()
+  });
+});
+</script>
+
+<!-- ===== หน้าปรับแต่งเกม: แบนเนอร์ / พื้นหลัง / เพลงประกอบ ===== -->
+<script>
+window.addEventListener('load', function(){
+  const $ = id => document.getElementById(id);
+  const ov=$('thOverlay'), open=$('thOpen'), back=$('thBack'), done=$('thDone'), msg=$('thMsg'), mini=$('thCountMini');
+  if(!ov || !window.QB) return;
+
+  const FIELDS = [
+    { key:'banner', input:'thBanner', del:'thDelBanner', st:'thStBanner', prev:'thPrevBanner', def:'ใช้ภาพตั้งต้น (image/banner.png)' },
+    { key:'bg',     input:'thBg',     del:'thDelBg',     st:'thStBg',     prev:'thPrevBg',     def:'ใช้ภาพตั้งต้น (image/bg.png)' },
+    { key:'bgm',    input:'thBgm',    del:'thDelBgm',    st:'thStBgm',    prev:null,           def:'ใช้เพลงตั้งต้น — รองรับเฉพาะ MP3' },
+  ];
+  const DEF = QB.THEME_DEFAULTS || { qcolor:'#ffcb3d', emoji:'💰' };
+  const grid = $('thEmojiGrid');
+  const EMOJI_POOL = ['💰','🪙','💎','🎁','🏆','👑','⭐','🌈','🍀','🎈','🍎','🍩','🍭','🧸','📚','🚀','⚽','🎵','🐣','🦋'];   // 20 แบบ
+  let busy = false;
+  const say = (t,k)=>{ if(msg){ msg.textContent=t||''; msg.className='qb-msg'+(k?' '+k:''); } };
+
+  function render(){
+    const th = QB.theme;
+    let used = 0;
+
+    // สีกล่องโจทย์
+    const col = th.qcolor || DEF.qcolor;
+    const cIn = $('thColor'); if(cIn) cIn.value = col;
+    const cSt = $('thStColor');
+    const cOn = col.toLowerCase() !== DEF.qcolor.toLowerCase();
+    if(cSt){ cSt.textContent = cOn ? ('สีที่เลือก: ' + col) : 'สีตั้งต้น (เหลือง)'; cSt.classList.toggle('on', cOn); }
+    if($('thDelColor')) $('thDelColor').disabled = !cOn;
+
+    // โบนัส
+    const em = th.emoji || DEF.emoji;
+    if($('thPrevEmoji')) $('thPrevEmoji').textContent = em;
+    const eSt = $('thStEmoji');
+    const eOn = em !== DEF.emoji;
+    if(eSt){ eSt.textContent = eOn ? ('โบนัสที่เลือก: ' + em) : 'โบนัสตั้งต้น (ถุงเงิน)'; eSt.classList.toggle('on', eOn); }
+    if($('thDelEmoji')) $('thDelEmoji').disabled = !eOn;
+    grid?.querySelectorAll('.emoji-btn').forEach(b=> b.classList.toggle('sel', b.dataset.em === em));
+
+    // รูปทรงรูปตัวเลือก
+    const sh = (th.shape === 'circle') ? 'circle' : 'square';
+    document.querySelectorAll('#thShapeSeg .shape-btn').forEach(b=> b.classList.toggle('sel', b.dataset.shape === sh));
+    const shSt = $('thStShape');
+    if(shSt){
+      shSt.textContent = (sh === 'circle') ? 'วงกลม' : 'สี่เหลี่ยมมุมมน (ตั้งต้น)';
+      shSt.classList.toggle('on', sh === 'circle');
+    }
+    if($('thPrevShape')) $('thPrevShape').textContent = (sh === 'circle') ? '⚪' : '🔲';
+
+    // หัวเกม: แบนเนอร์ / ข้อความ
+    const tm = (th.titlemode === 'text') ? 'text' : 'banner';
+    document.querySelectorAll('#thTitleSeg .shape-btn').forEach(b=> b.classList.toggle('sel', b.dataset.mode === tm));
+    const tIn = $('thTitle');
+    if(tIn){
+      tIn.style.display = (tm === 'text') ? '' : 'none';
+      if(document.activeElement !== tIn) tIn.value = th.title || '';
+    }
+    if($('thBannerPick')) $('thBannerPick').style.display = (tm === 'text') ? 'none' : '';
+
+    FIELDS.forEach(f=>{
+      const on = !!th[f.key];
+      if(on) used++;
+      const st = $(f.st);
+      if(st){
+        if(f.key === 'banner' && tm === 'text'){
+          st.textContent = 'ใช้ข้อความชื่อเกม: ' + ((th.title || '').trim() || 'ชื่อเกมของคุณครู');
+          st.classList.add('on');
+        }else{
+          st.textContent = on ? 'ใช้ไฟล์ที่เพิ่มเอง ✓' : f.def;
+          st.classList.toggle('on', on);
+        }
+      }
+      const del = $(f.del);
+      if(del) del.disabled = !on;
+      if(f.prev){
+        const img = $(f.prev)?.querySelector('img');
+        if(img){
+          const src = th[f.key] || (f.key==='banner' ? 'image/banner.png' : 'image/bg.png');
+          img.src = src; img.style.display='';
+        }
+      }
+    });
+    if(mini) mini.textContent = used + '/3';
+  }
+
+  // สร้างแผงโบนัส 20 แบบ
+  if(grid){
+    EMOJI_POOL.forEach(em=>{
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'emoji-btn';
+      b.dataset.em = em;
+      b.textContent = em;
+      b.title = 'ใช้ ' + em + ' เป็นโบนัส';
+      b.addEventListener('click', ()=> setVal('emoji', em, 'เปลี่ยนโบนัสเป็น ' + em + ' ✓'));
+      grid.appendChild(b);
+    });
+  }
+
+  document.addEventListener('theme:change', render);
+  render();
+
+  open?.addEventListener('click', ()=>{ say(''); render(); ov.classList.add('show'); });
+  const close = ()=> ov.classList.remove('show');
+  back?.addEventListener('click', close);
+  done?.addEventListener('click', close);
+  ov.addEventListener('click', e=>{ if(e.target===ov) close(); });
+
+  FIELDS.forEach(f=>{
+    $(f.input)?.addEventListener('change', async e=>{
+      const file = e.target.files?.[0];
+      if(!file || busy) return;
+      busy = true; say('กำลังบันทึก…');
+      try{ await QB.themeSet(f.key, file); say('บันทึกแล้ว ✓','ok'); }
+      catch(err){ say(err.message || 'บันทึกไม่สำเร็จ','err'); }
+      e.target.value=''; busy = false; render();
+    });
+    $(f.del)?.addEventListener('click', async ()=>{
+      if(busy) return;
+      busy = true;
+      try{ await QB.themeClear(f.key); say('กลับไปใช้ของตั้งต้นแล้ว','ok'); }
+      catch(err){ say('ลบไม่สำเร็จ','err'); }
+      busy = false; render();
+    });
+  });
+
+  // ---- สีกล่องโจทย์ ----
+  const setVal = async (key, val, okMsg)=>{
+    if(busy) return;
+    busy = true;
+    try{ await QB.themeSetValue(key, val); say(okMsg,'ok'); }
+    catch(err){ say('บันทึกไม่สำเร็จ','err'); }
+    busy = false; render();
+  };
+  $('thColor')?.addEventListener('change', e=> setVal('qcolor', e.target.value, 'เปลี่ยนสีกล่องโจทย์แล้ว ✓'));
+  $('thColor')?.addEventListener('input',  e=> document.documentElement.style.setProperty('--qbg', e.target.value));  // พรีวิวสด
+  $('thDelColor')?.addEventListener('click', ()=> setVal('qcolor', DEF.qcolor, 'กลับไปใช้สีตั้งต้นแล้ว'));
+
+  // ---- เปลี่ยนโบนัส: แผงให้เลือก 20 แบบ (โบนัสตัวเดียวทั้งเกม) ----
+  $('thRandEmoji')?.addEventListener('click', ()=>{
+    const cur = QB.theme.emoji || DEF.emoji;
+    let em = cur;
+    for(let i=0;i<12 && em===cur;i++) em = EMOJI_POOL[(Math.random()*EMOJI_POOL.length)|0];
+    setVal('emoji', em, 'สุ่มโบนัส: ' + em);
+  });
+  $('thDelEmoji')?.addEventListener('click', ()=> setVal('emoji', DEF.emoji, 'กลับไปใช้โบนัสตั้งต้นแล้ว'));
+
+  // ---- หัวเกม: แบนเนอร์ / ข้อความ ----
+  document.querySelectorAll('#thTitleSeg .shape-btn').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const m = b.dataset.mode === 'text' ? 'text' : 'banner';
+      setVal('titlemode', m, m === 'text' ? 'ใช้ข้อความชื่อเกม ✓' : 'ใช้รูปแบนเนอร์ ✓');
+    });
+  });
+  $('thTitle')?.addEventListener('change', e=>{
+    setVal('title', String(e.target.value || '').trim(), 'บันทึกชื่อเกมแล้ว ✓');
+  });
+
+  // ---- รูปทรงการครอบตัดรูปตัวเลือก ----
+  document.querySelectorAll('#thShapeSeg .shape-btn').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const sh = b.dataset.shape === 'circle' ? 'circle' : 'square';
+      setVal('shape', sh, sh === 'circle' ? 'ครอบตัดเป็นวงกลม ✓' : 'ครอบตัดเป็นสี่เหลี่ยมมุมมน ✓');
+    });
+  });
+});
+</script>
+
+<!-- ===== หน้าต่างหยุดพัก (ผูกกับปุ่ม ⏸ เดิม ไม่แตะ pauseGame/resumeGame) ===== -->
+<script>
+window.addEventListener('load', function(){
+  const pauseBtn = document.getElementById('pauseBtn');
+  const ov       = document.getElementById('pauseOverlay');
+  const resume   = document.getElementById('resumeBtn');
+  const quit     = document.getElementById('quitBtn');
+  const home     = document.getElementById('quickRestart');
+  if(!pauseBtn || !ov) return;
+
+  // listener นี้รันหลัง handler เดิม -> อ่านสถานะจากคลาสที่ handler เดิมตั้งไว้
+  pauseBtn.addEventListener('click', ()=>{
+    ov.classList.toggle('active', pauseBtn.classList.contains('paused'));
+  });
+
+  // เล่นต่อ = กดปุ่ม ⏸ เดิมซ้ำ (ให้ resumeGame() ของเกมทำงานตามปกติ)
+  resume?.addEventListener('click', ()=>{
+    if(pauseBtn.classList.contains('paused')) pauseBtn.click();
+    ov.classList.remove('active');
+  });
+
+  // กลับหน้าแรก = คลายพักก่อน แล้วกดปุ่มหน้าหลักเดิม
+  quit?.addEventListener('click', ()=>{
+    if(pauseBtn.classList.contains('paused')) pauseBtn.click();
+    ov.classList.remove('active');
+    home?.click();
+  });
+
+  // กดปุ่ม 🏠 บน HUD ระหว่างพัก -> ต้องปิดหน้าหยุดเกม + ล้างสถานะพักด้วย
+  home?.addEventListener('click', ()=>{
+    ov.classList.remove('active');
+    pauseBtn.classList.remove('paused');
+    pauseBtn.title = 'พัก / เล่นต่อ';
+  });
+});
+</script>
+
+<!-- ===== คลังโจทย์: ฟอร์มเพิ่ม/ลบ/ล้าง/สำรอง + ล็อกปุ่มเริ่มเมื่อข้อไม่พอ ===== -->
+<script>
+window.addEventListener('load', function(){
+  const $ = id => document.getElementById(id);
+  const list=$('qbList'), cnt=$('qbCount'), msg=$('qbMsg'), usage=$('qbUsage');
+  const iPrompt=$('qbPrompt'), iImg=$('qbImg'), iAud=$('qbAud');
+  const lImg=$('qbImgLabel'), lAud=$('qbAudLabel');
+  const bAdd=$('qbAdd'), bClear=$('qbClear'), bExport=$('qbExport'), iImport=$('qbImport');
+  const playBtn=$('playBtn'), hint=$('qbHint');
+  const ov=$('qbOverlay'), bOpen=$('qbOpen'), bBack=$('qbBack'), bDone=$('qbDone'), cntMini=$('qbCountMini');
+  if(!list || !window.QB) return;
+
+  // เปิด/ปิดหน้าต่างคลังโจทย์ (เข้าจากปุ่ม "เพิ่มคำถาม" ในหน้าตั้งค่า)
+  const openQB  = ()=>{ ov?.classList.add('show'); say(''); render(); };
+  const closeQB = ()=>{ ov?.classList.remove('show'); };
+  bOpen?.addEventListener('click', openQB);
+  bBack?.addEventListener('click', closeQB);
+  bDone?.addEventListener('click', closeQB);
+  ov?.addEventListener('click', e=>{ if(e.target===ov) closeQB(); });
+
+  const MAX = QB.MAX_ITEMS;
+  let busy = false;
+
+  function say(t, kind){ if(!msg) return; msg.textContent=t||''; msg.className='qb-msg'+(kind?' '+kind:''); }
+  const short = n => n.length>16 ? n.slice(0,14)+'…' : n;
+
+  function syncFileLabels(){
+    const f1=iImg?.files?.[0], f2=iAud?.files?.[0];
+    if(lImg){ lImg.classList.toggle('has', !!f1); lImg.firstChild.nodeValue = f1 ? '🖼 '+short(f1.name) : '🖼 เลือกภาพ *'; }
+    if(lAud){ lAud.classList.toggle('has', !!f2); lAud.firstChild.nodeValue = f2 ? '🔊 '+short(f2.name) : '🔊 เลือกเสียง (MP3)'; }
+  }
+  iImg?.addEventListener('change', ()=>{ syncFileLabels(); say(''); });
+  iAud?.addEventListener('change', ()=>{ syncFileLabels(); say(''); });
+
+  async function showUsage(){
+    if(!usage) return;
+    const u = await QB.usage();
+    if(!u.quota){ usage.textContent=''; return; }
+    const mb = b => (b/1048576).toFixed(1);
+    usage.textContent = `พื้นที่ที่ใช้ ${mb(u.used)} MB / ${mb(u.quota)} MB`;
+  }
+
+  function render(){
+    const bank = QB.bank;
+    if(cnt) cnt.textContent = bank.length + '/' + MAX;
+    if(cntMini) cntMini.textContent = bank.length + '/' + MAX;
+    list.innerHTML = '';
+    if(!bank.length){
+      const d=document.createElement('div'); d.className='qb-empty';
+      d.textContent='ยังไม่มีโจทย์ — เพิ่มอย่างน้อย 2 ข้อเพื่อเริ่มเล่น';
+      list.appendChild(d);
+    }else{
+      bank.forEach((it, i)=>{
+        const row=document.createElement('div'); row.className='qb-row';
+        const im=document.createElement('img'); im.src=it.imgUrl; im.alt=''; im.onerror=()=>{ im.style.visibility='hidden' };
+        const p=document.createElement('div'); p.className='qb-p'; p.textContent=(i+1)+'. '+(it.prompt||'(ไม่มีข้อความ)');
+        const a=document.createElement('span'); a.className='qb-a'; a.textContent = it.audioUrl ? '🔊' : '🔇';
+        a.title = it.audioUrl ? 'มีเสียง (คลิกฟัง)' : 'ไม่มีเสียง';
+        if(it.audioUrl){ a.style.cursor='pointer'; a.addEventListener('click', ()=>{ try{ new Audio(it.audioUrl).play(); }catch(_){} }); }
+        const del=document.createElement('button'); del.className='qb-del'; del.type='button'; del.textContent='🗑';
+        del.title='ลบข้อนี้';
+        del.addEventListener('click', async ()=>{
+          if(busy) return; busy=true;
+          try{ await QB.remove(it.id); say('ลบแล้ว','ok'); }catch(e){ say('ลบไม่สำเร็จ','err'); }
+          busy=false;
+        });
+        row.append(im,p,a,del); list.appendChild(row);
+      });
+    }
+    if(bAdd) bAdd.disabled = (bank.length >= MAX);
+    if(bAdd) bAdd.textContent = (bank.length >= MAX) ? ('ครบ '+MAX+' ข้อแล้ว') : '➕ เพิ่มข้อนี้';
+
+    // ล็อกปุ่มเริ่มถ้าข้อไม่พอ
+    const ok = bank.length >= 2;
+    if(playBtn) playBtn.disabled = !ok;
+    if(hint) hint.textContent = ok ? '' : (bank.length===0
+      ? 'ยังไม่มีโจทย์ — กด ⚙️ ตั้งค่า เพื่อเพิ่มโจทย์ (อย่างน้อย 2 ข้อ)'
+      : 'มี 1 ข้อ — ต้องมีอย่างน้อย 2 ข้อจึงจะเริ่มเล่นได้');
+    showUsage();
+  }
+
+  document.addEventListener('qbank:change', render);
+  render();
+
+  // ---- เพิ่มข้อ ----
+  bAdd?.addEventListener('click', async ()=>{
+    if(busy) return;
+    const f = iImg?.files?.[0];
+    if(!f){ say('ต้องเลือกภาพก่อน จึงจะบันทึกได้','err'); return; }
+    busy=true; bAdd.disabled=true; say('กำลังบันทึก…');
+    try{
+      await QB.add(iPrompt?.value || '', f, iAud?.files?.[0] || null);
+      if(iPrompt) iPrompt.value='';
+      if(iImg) iImg.value=''; if(iAud) iAud.value='';
+      syncFileLabels();
+      say('เพิ่มแล้ว ✓','ok');
+    }catch(e){ say(e.message || 'บันทึกไม่สำเร็จ','err'); }
+    busy=false; render();
+  });
+
+  // ---- ล้างทั้งหมด ----
+  bClear?.addEventListener('click', async ()=>{
+    if(busy || !QB.count) return;
+    if(!confirm('ล้างคลังโจทย์ทั้งหมด ' + QB.count + ' ข้อ? (กู้คืนไม่ได้)')) return;
+    busy=true;
+    try{ await QB.clearAll(); say('ล้างแล้ว','ok'); }catch(e){ say('ล้างไม่สำเร็จ','err'); }
+    busy=false;
+  });
+
+  // ---- สำรอง / นำเข้า ----
+  bExport?.addEventListener('click', async ()=>{
+    if(busy || !QB.count){ say('ยังไม่มีข้อมูลให้สำรอง','err'); return; }
+    busy=true; say('กำลังสร้างไฟล์สำรอง…');
+    try{
+      const json = await QB.exportJSON();
+      const url = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'qbank-backup.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 3000);
+      say('สำรองแล้ว ✓','ok');
+    }catch(e){ say('สำรองไม่สำเร็จ','err'); }
+    busy=false;
+  });
+
+  iImport?.addEventListener('change', async ()=>{
+    const f = iImport.files?.[0];
+    if(!f || busy) return;
+    busy=true; say('กำลังนำเข้า…');
+    try{
+      const r = await QB.importJSON(await f.text());
+      const n = (typeof r === 'number') ? r : (r?.added || 0);
+      const t = (typeof r === 'object' && r?.themeCount) ? r.themeCount : 0;
+      say('นำเข้าแล้ว ' + n + ' ข้อ' + (t ? ' + การปรับแต่งเกม ' + t + ' รายการ' : ''),'ok');
+    }catch(e){ say('ไฟล์ไม่ถูกต้อง','err'); }
+    iImport.value=''; busy=false;
+  });
+
+  // แตะปุ่มสำรอง/นำเข้าบนจอสัมผัส -> โชว์คำอธิบายสั้น ๆ 2 วินาที
+  document.querySelectorAll('.qb-tip').forEach(el=>{
+    el.addEventListener('touchstart', ()=>{
+      document.querySelectorAll('.qb-tip.tip-on').forEach(x=>x.classList.remove('tip-on'));
+      el.classList.add('tip-on');
+      clearTimeout(el.__tipT);
+      el.__tipT = setTimeout(()=>el.classList.remove('tip-on'), 2000);
+    }, {passive:true});
+  });
+
+  syncFileLabels();
+});
+</script>
+
+<!-- ===== หน้าตั้งค่า: เสียงเอฟเฟกต์ / เพลงประกอบ ===== -->
+<script>
+(function(){
+  const ov  = document.getElementById('settingsOverlay');
+  const btn = document.getElementById('settingsBtn');
+  const cls = document.getElementById('settingsClose');
+  const sfx = document.getElementById('sfxSlider');
+  const bgs = document.getElementById('bgmSlider');
+  const bgmEl = document.getElementById('bgm');
+  if(!ov || !btn) return;
+
+  window.__SFX_MASTER = 1;                      // ตัวคูณเสียงเอฟเฟกต์ (playSfx อ่านค่านี้)
+  // ระดับเพลงเดิมของเกม = VOL_BGM (0.15) — ต้องอ่านตอนใช้งาน ไม่ใช่ตอนโหลด
+  // (ตอนสคริปต์นี้รัน applyBackendVolume() ยังไม่ทำงาน bgm.volume จึงยังเป็น 1.0)
+  function baseBgm(){ return (typeof VOL_BGM === 'number') ? VOL_BGM : 0.15; }
+
+  // เวลาจบเกม (ผูกกับ QB โดยตรง)
+  const timeSt = document.getElementById('thStTime');
+  function renderTime(){
+    if(!window.QB) return;
+    const secs = [60,90,120].includes(parseInt(QB.theme.duration,10)) ? parseInt(QB.theme.duration,10) : 120;
+    document.querySelectorAll('#thTimeSeg .th-time').forEach(b=> b.classList.toggle('sel', parseInt(b.dataset.sec,10)===secs));
+    if(timeSt){
+      timeSt.textContent = secs===60 ? '1 นาที (60 วินาที)' : secs===90 ? '1 นาที 30 วินาที (90 วินาที)' : '2 นาที (120 วินาที)';
+    }
+  }
+  document.querySelectorAll('#thTimeSeg .th-time').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      try{ await QB.themeSetValue('duration', b.dataset.sec); }catch(_){}
+      renderTime();
+    });
+  });
+  document.addEventListener('theme:change', renderTime);
+
+  btn.addEventListener('click', ()=>{ renderTime(); ov.classList.add('show'); });
+  cls?.addEventListener('click', ()=>{ ov.classList.remove('show'); });
+  ov.addEventListener('click', (e)=>{ if(e.target === ov) ov.classList.remove('show'); });
+
+  sfx?.addEventListener('input', e=>{
+    window.__SFX_MASTER = (parseInt(e.target.value,10)||0)/100;
+  });
+  bgs?.addEventListener('input', e=>{
+    const v = (parseInt(e.target.value,10)||0)/100;
+    if(bgmEl) bgmEl.volume = Math.max(0, Math.min(1, baseBgm() * v));
+  });
+})();
+</script>
+
+<!-- ===== ควบคุม Mute (BGM เท่านั้น) ===== -->
+<script>
+(function(){
+  const muteBtn = document.getElementById('muteBtn');
+  const bgm     = document.getElementById('bgm');   // 🎵 เพลงพื้นหลัง
+  if(!muteBtn || !bgm) return;
+
+  let bgmMuted = false;      // สถานะ mute เฉพาะ BGM
+
+  function applyBgmMute(m){
+    bgmMuted = !!m;
+    bgm.muted = bgmMuted;    // ✅ ปิด/เปิดแค่ bgm
+    muteBtn.setAttribute('aria-pressed', String(bgmMuted));
+    muteBtn.classList.toggle('muted', bgmMuted);
+  }
+
+  muteBtn.addEventListener('click', () => applyBgmMute(!bgmMuted));
+})();
+</script>
+
+
+<!-- ===== ควบคุม Fullscreen ===== -->
+<script>
+(function(){
+  const fsBtn = document.getElementById('fsBtn');
+  if (!fsBtn) return;
+  function fsEnabled(){ return document.fullscreenEnabled || document.webkitFullscreenEnabled || document.msFullscreenEnabled }
+  function isFull(){ return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement }
+  function requestFS(){ const el=document.documentElement; (el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen)?.call(el) }
+  function exitFS(){ (document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen)?.call(document) }
+  function render(){ const on=!!isFull(); fsBtn.setAttribute('aria-pressed', String(on)); fsBtn.title = on ? 'ออกจากโหมดเต็มจอ' : 'เต็มจอ'; fsBtn.classList.toggle('on', on) }
+  if (!fsEnabled()){ fsBtn.style.display='none'; return }
+  fsBtn.addEventListener('click', () => { if(isFull()) exitFS(); else requestFS() });
+  document.addEventListener('fullscreenchange', render);
+  document.addEventListener('webkitfullscreenchange', render);
+  document.addEventListener('msfullscreenchange', render);
+  render();
+})();
+</script>
+
+<!-- ===== ระบบเกม (2 วงกลมเท่านั้น) ===== -->
+<script>
+(()=>{
+
+  /* ---------- DOM ---------- */
+  const game = document.getElementById('game');
+  const qBox = document.getElementById('questionBox');
+  const qImg = document.getElementById('qImg');
+  const timebar = document.getElementById('timebar');
+  const timebarWrap = document.getElementById('timebarWrap');
+  const flash = document.getElementById('flash');
+  const toast = document.getElementById('roundToast');
+  const goldWrap = document.getElementById('goldWrap');  // << ต้องประกาศก่อนใช้
+
+
+/* ===== Clock UI for existing game timer ===== */
+const clockEl = document.createElement('div');
+clockEl.id = 'clock';
+clockEl.className = 'clock-pill';
+clockEl.textContent = '02:00';               // ค่าเริ่มต้นตาม GAME_DURATION_MS
+// วางนาฬิกาไว้ใน HUD ข้างช่องคะแนน (ผังแบบบึง)
+if (goldWrap && goldWrap.parentNode){
+  goldWrap.parentNode.appendChild(clockEl);
+} else {
+  document.body.appendChild(clockEl);
+}
+
+let clockUIItv = null;        // interval สำหรับอัปเดตตัวเลข
+let clockState = 'idle';       // 'idle' | 'run' | 'pause' | 'end'
+
+function fmtClock(ms){
+  const total = Math.max(0, Math.ceil(ms/1000));
+  const m = String(Math.floor(total/60)).padStart(2,'0');
+  const s = String(total % 60).padStart(2,'0');
+  return m + ':' + s;
+}
+function renderClockFromGame(){
+  // ใช้ตัวแปรของ "ตัวจับเวลาเดิม": remainingMs, gameEndAt, ended
+  const ms = (clockState === 'run')
+    ? Math.max(0, (gameEndAt - performance.now()))
+    : remainingMs; // pause/idle ใช้ค่าที่พักไว้
+  clockEl.textContent = fmtClock(ms);
+}
+function startClockUI(){
+  clockState = 'run';
+  if (!clockUIItv) clockUIItv = setInterval(renderClockFromGame, 250);
+  renderClockFromGame();
+}
+function pauseClockUI(){
+  clockState = 'pause';
+  if (clockUIItv){ clearInterval(clockUIItv); clockUIItv = null; }
+  renderClockFromGame();
+}
+function resumeClockUI(){
+  clockState = 'run';
+  if (!clockUIItv) clockUIItv = setInterval(renderClockFromGame, 250);
+  renderClockFromGame();
+}
+function stopClockUI(){
+  clockState = 'end';
+  if (clockUIItv){ clearInterval(clockUIItv); clockUIItv = null; }
+  renderClockFromGame();
+}
+function resetClockUI(){
+  clockState = 'idle';
+  if (clockUIItv){ clearInterval(clockUIItv); clockUIItv = null; }
+  // เซ็ตตัวเลขตามค่าเวลาปัจจุบัน
+  clockEl.textContent = fmtClock(window.GAME_DURATION_MS || GAME_DURATION_MS);
+}
+// ให้หน้าปรับแต่งเกมสั่งรีเฟรชตัวเลขนาฬิกาตอนยังไม่เริ่มเล่นได้
+window.__refreshClockIdle = function(){
+  try{ if (clockState === 'idle') clockEl.textContent = fmtClock(window.GAME_DURATION_MS || GAME_DURATION_MS); }catch(_){}
+};
+
+
+  const overlay = document.getElementById('overlay');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalRoundsEl = document.getElementById('finalRounds');
+  const restartBtn = document.getElementById('restartBtn');
+  const selectLevelBtn = document.getElementById('selectLevelBtn');
+
+    window.currentLevel = 1; // เริ่มที่ด่าน 1
+
+
+  // Welcome -> Landing
+  (function(){
+    const welcome = document.getElementById('welcome');
+    const enterBtn = document.getElementById('enterBtn');
+    const landing = document.getElementById('landing');
+
+ enterBtn.addEventListener('click', ()=>{ 
+    welcome.classList.add('hide'); 
+    landing.classList.remove('hide');
+    unlockAllAudio();                  // ✅ iOS/iPad: ปลดล็อกเสียงทั้งหมดใน gesture แรก
+    bgm?.play?.().catch(()=>{}); 
+ });
+
+  /* ปลดล็อกไฟล์เสียงทุกตัวใน user gesture (iOS/iPadOS จะบล็อกจนกว่าจะทำ)
+     เทคนิค: เล่นแบบ muted แล้วหยุดทันที -> ต่อไป .play() ในโค้ดจะดังได้ */
+  function unlockAllAudio(){
+    if(window.__audioUnlocked) return;
+    window.__audioUnlocked = true;
+    const ids = ['hitSound','winSound','selectSound','eatSound','wrongSound','voiceAudio','bgm'];
+    for(const id of ids){
+      const a = document.getElementById(id);
+      if(!a) continue;
+      try{
+        const wasMuted = a.muted, wasVol = a.volume;
+        a.muted = true;
+        const pr = a.play();
+        if(pr && pr.then){
+          pr.then(()=>{
+            if(id !== 'bgm'){ a.pause(); a.currentTime = 0; }
+            a.muted = wasMuted; a.volume = wasVol;
+          }).catch(()=>{ a.muted = wasMuted; a.volume = wasVol; });
+        }else{
+          if(id !== 'bgm'){ a.pause(); a.currentTime = 0; }
+          a.muted = wasMuted;
+        }
+      }catch(_){}
+    }
+  }
+  })();
+
+function renderGold(score){
+  const n = Number(score) || 0;
+  goldWrap.innerHTML = `<span class="ico">💰</span><span class="num">${n}</span>`;
+  goldWrap.setAttribute('aria-label', `คะแนน ${n}`);
+}
+
+// ตัวอย่าง ปรับตอนโหลด
+if (window.innerWidth < 480 && goldWrap) {
+  goldWrap.style.setProperty('--score-size', '28px');
+}
+
+  // เสียง
+  const hitSound = document.getElementById('hitSound');
+  const winSound = document.getElementById('winSound');
+  const bgm = document.getElementById('bgm');
+  const selectSound = document.getElementById('selectSound');
+  const eatSound = document.getElementById('eatSound');
+  const voiceAudio = document.getElementById('voiceAudio'); // 🔊 เสียงอ่านคำถามต่อด่าน
+const wrongSound = document.getElementById('wrongSound'); // 🔊 เสียงตอบผิด
+
+
+  if (bgm) {
+    bgm.loop = true;
+    bgm.addEventListener('ended', () => {
+      try {
+        bgm.currentTime = 0;
+        bgm.play()?.catch(()=>{});
+      } catch (_) {}
+    });
+  }
+
+const VOL_BGM=0.15, VOL_SELECT=0.75, VOL_HIT=0.75, VOL_WIN=0.85, VOL_EAT=0.75, VOL_VOICE=1;   // EAT (เสียงเก็บโบนัส) 0.25 -> 0.75 เท่าเสียงอื่น
+const VOL_WRONG=0.75;  // เสียงตอบผิด
+
+
+function applyBackendVolume(){
+  if (bgm) bgm.volume = VOL_BGM;
+  if (selectSound) selectSound.volume = VOL_SELECT;
+  if (hitSound) hitSound.volume = VOL_HIT;
+  if (winSound) winSound.volume = VOL_WIN;
+  if (eatSound) eatSound.volume = VOL_EAT;
+  if (voiceAudio) voiceAudio.volume = VOL_VOICE;
+    if (wrongSound) wrongSound.volume = VOL_WRONG;
+
+
+}
+applyBackendVolume();
+
+// ไม่ผูก mute ของ SFX กับ BGM อีกต่อไป
+function playSfx(el, vol){
+  try{
+    const n = el?.cloneNode(true);
+    if(!n) return;
+    const __base = (typeof vol === 'number') ? vol : (el.volume ?? 1);
+    const __m = (typeof window.__SFX_MASTER === 'number') ? window.__SFX_MASTER : 1;
+    n.volume = Math.max(0, Math.min(1, __base * __m));
+    n.muted = false;           // ✅ SFX ไม่ mute ตาม bgm
+    n.play?.();
+  }catch(_){}
+}
+
+
+  // util
+  const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+  const pick=(arr)=>arr[rand(0,arr.length-1)];
+  const shuffle=(arr)=>{ const A=arr.slice(); for(let i=A.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [A[i],A[j]]=[A[j],A[i]] } return A };
+
+/* ===== พูลรูปภาพ: มาจาก "คลังโจทย์" ที่ครูเพิ่มเอง (QB / IndexedDB) ทั้งหมด ===== */
+function qbImageUrls(){
+  return (window.QB ? window.QB.bank.map(b=>b.imgUrl) : []).filter(Boolean);
+}
+
+// === Image preloader (โหลดครั้งเดียว เก็บแคช กันโหลดซ้ำ) ===
+const __imgUrlCache  = new Set();          // จำว่า URL ไหน “เคยโหลด” แล้ว
+const __imgElemCache = new Map();          // url -> HTMLImageElement ที่พร้อมใช้ซ้ำ
+
+async function warmDecode(url){
+  // คืนภาพที่ decode แล้ว (ถ้ามี)
+  if (__imgElemCache.has(url)) {
+    const im = __imgElemCache.get(url);
+    if (im && im.complete && im.naturalWidth > 0) return im;
+  }
+  // ไม่มีก็สร้างใหม่ แล้ว decode
+  const im = new Image();
+  im.decoding = 'async';
+  im.loading  = 'eager';
+  im.src = url;
+  try { await im.decode(); } catch(_) {}
+  __imgUrlCache.add(url);
+  __imgElemCache.set(url, im);
+  return im;
+}
+
+/**
+ * พรีโหลดรูปแบบไม่บล็อก UI + decode ล่วงหน้า
+ */
+function preloadImages(urls = [], onProgress = ()=>{}, onDone = ()=>{}) {
+  let done = 0;
+  const total = urls.length;
+  if (!total) { onDone(); return; }
+
+  Promise.all(urls.map(async (u)=>{
+    if (!u) { done++; onProgress(done,total); return; }
+    if (__imgUrlCache.has(u)) { done++; onProgress(done,total); return; }
+    await warmDecode(u);       // โหลด + decode + เก็บ __imgElemCache
+    done++; onProgress(done,total);
+  })).then(onDone);
+}
+
+
+/** ดึง URL รูปทั้งหมดจากคลังโจทย์ */
+function collectLevelImageUrls(level) {
+  return qbImageUrls();
+}
+
+// === เริ่มพรีโหลดรูปครบทุกด่าน + เก็บสถานะความคืบหน้าให้ UI ใช้ ===
+let __preloadDone = 0;
+let __preloadTotal = 0;
+let IMAGES_READY = false;
+
+function __collectAllUrls(){
+  return qbImageUrls();
+}
+
+function __renderPreloadProgress(){
+  const el = document.getElementById('startTitle');
+  if (!el) return;
+  el.textContent = IMAGES_READY
+    ? 'ภารกิจ : เลือกรูปภาพให้ตรงกับคำศัพท์'
+    : `กำลังเตรียมข้อมูล ${__preloadDone}/${__preloadTotal} ...`;
+}
+
+/** พรีโหลด “ทั้งเกม” ครั้งแรก (หรือเรียกซ้ำได้ จะโหลดเฉพาะที่ยังไม่เคย) */
+function bootPreloadAll(){
+  try{
+    const ALL_URLS = __collectAllUrls().filter(u => !__imgUrlCache.has(u));
+    __preloadDone  = __imgUrlCache.size;
+    __preloadTotal = __imgUrlCache.size + ALL_URLS.length;
+
+    if (!ALL_URLS.length){
+      IMAGES_READY = true;
+      __renderPreloadProgress();
+      return;
+    }
+
+    preloadImages(
+      ALL_URLS,
+      (done,total)=>{
+        __preloadDone = __imgUrlCache.size;  // นับจาก cache จริง
+        __preloadTotal = __imgUrlCache.size + (total - done);
+        __renderPreloadProgress();
+      },
+      ()=>{
+        IMAGES_READY = true;
+        __renderPreloadProgress();
+      }
+    );
+    __renderPreloadProgress();
+  }catch(e){
+    IMAGES_READY = true;
+  }
+}
+
+/** เรียกเติมพรีโหลดเฉพาะ “ด่าน” ปัจจุบัน (ใช้ตอนกดเปลี่ยนด่าน/เริ่มใหม่) */
+function ensurePreloadForLevel(level){
+  const urls = collectLevelImageUrls(level).filter(u=>!__imgUrlCache.has(u));
+  if (!urls.length) return;
+  // ไม่ต้องยุ่งกับ IMAGES_READY หลัก แค่เติมเข้า cache เฉย ๆ
+  preloadImages(urls, ()=>{}, ()=>{ /* เติมแคชเงียบ ๆ */ });
+}
+
+// ให้เริ่มหลัง DOM พร้อม (กันกรณี element ยังไม่อยู่)
+document.addEventListener('DOMContentLoaded', bootPreloadAll);
+// คลังโจทย์เปลี่ยน (เพิ่ม/ลบ/ล้าง) -> พรีโหลดภาพชุดใหม่
+document.addEventListener('qbank:change', ()=>{ IMAGES_READY = false; bootPreloadAll(); });
+
+
+
+/* ===== เสียงอ่านโจทย์: ใช้ไฟล์เสียงที่ครูอัปโหลดกับข้อนั้น (ไม่มี = เงียบ) ===== */
+function playQuestionVoiceSmart(level, qObj){
+  if (!voiceAudio) return;
+  const src = qObj?.voiceUrl || null;
+  try{
+    voiceAudio.pause();
+    voiceAudio.currentTime = 0;
+    if (!src){ voiceAudio.removeAttribute('src'); return; }   // ข้อนี้ไม่มีเสียง -> ไม่เล่น
+    voiceAudio.src = src;
+    voiceAudio.muted = false;
+    voiceAudio.play()?.catch(()=>{});
+  }catch(_){}
+}
+
+/* ===== สร้างตัวเลือกรูปภาพซ้าย-ขวา =====
+   qObj = { id, prompt, imgUrl, voiceUrl } จากคลังโจทย์
+   ตัวลวง = ภาพของข้ออื่น (bag: ใช้จนหมดก่อนวน + ไม่ซ้ำกับรอบที่แล้ว)
+*/
+function spawnTwoImageOptions(qObj, level){
+  const correctSrc = qObj?.imgUrl || '';
+  const wrong      = (window.QB ? window.QB.nextDistractor(qObj?.id) : null);
+  const wrongSrc   = wrong?.imgUrl || '';
+  if (!correctSrc || !wrongSrc) return;   // คลังโจทย์ไม่พอ (ต้องมีอย่างน้อย 2 ข้อ)
+
+  // สุ่มว่ารูปถูกอยู่ซ้ายหรือขวา
+  const order = Math.random()<0.5 ? ['left','right'] : ['right','left'];
+  const defs = [
+    { ok:true,  side:order[0], src:correctSrc },
+    { ok:false, side:order[1], src:wrongSrc   },
+  ];
+
+  defs.forEach(def=>{
+    const el = document.createElement('div');
+    el.className = 'option img in-anim';
+    el.dataset.correct = String(!!def.ok);
+    el.dataset.side    = def.side;
+
+const im = document.createElement('img');
+im.alt = def.ok ? 'รูปที่ถูกต้อง' : 'รูปหลอก';
+
+// << ใช้แคชถ้ามี + รับประกัน decode แล้ว >>
+const url = def.src || '';
+const cached = __imgElemCache.get(url);
+if (cached && cached.complete && cached.naturalWidth > 0){
+  im.src = cached.src;
+} else {
+  // เผื่อยังไม่อยู่ cache (กรณีเพิ่งเปลี่ยนด่าน) — เติมแคชแบบเบา ๆ
+  warmDecode(url).then(img => { im.src = img.src; }).catch(()=>{ im.src = url; });
+}
+
+    el.appendChild(im);
+    game.appendChild(el);
+
+    // คำนวณโซนวาง: ซ้าย/ขวา โดยเว้นกึ่งกลางจอ
+    const SAFE_PAD = 12;
+
+// ตำแหน่ง/ขนาด จัดด้วย CSS ล้วน (อิง data-side + --imgSz + --sscale)
+// -> ย่อ/ขยาย/หมุนจอระหว่างเล่น ภาพจะขยับตามเองแบบเรียลไทม์ ไม่ต้อง reposition ด้วย JS
+
+
+    el.addEventListener('click', ()=> tryAnswer(el));
+
+  });
+
+  // อัปเดตภาพคำถามถ้าต้องการ (กรณีอยากโชว์ภาพคำถามเป็นรูป “คำศัพท์”)
+  // ถ้าไม่ต้องการ สามารถปล่อย qImg ว่างไว้ได้ตามเดิม
+}
+
+/* ===== แทนที่ระบบคะแนนลอย: ใช้อีโมจิขนมแทน ===== */
+function flyScoreAt(x, y, ok){
+  // ไม่ใช้แล้ว แต่คง signature เผื่อมีที่เรียก — ให้เปล่า ๆ
+  if (!ok) return;
+  launchEmojiToCorner('top-right'); // ทิศเริ่มต้น
+}
+
+function flyScoreForEl(el, ok){
+  // ตอบผิด = ไม่แสดงอะไร
+  if (!ok) return;
+  // ตอบถูก = ยิงอีโมจิไปมุมขวาบน (ปรับเป็น 'bottom-right' ฯลฯ ได้)
+  launchEmojiToCorner('top-right', 900);
+}
+/* ===== จบแทนที่ ===== */
+
+
+/* ===== Emoji reward (ขนม) ===== */
+const REWARD_EMOJIS = ['💰'];   // (คงไว้ — ระบบจริงอ่านจาก window.__GAME_EMOJI)
+
+function pickEmoji(){
+  return (window.__GAME_EMOJI || '💰');   // อีโมจิเดียวทั้งเกม (ตั้งค่าได้ในหน้าปรับแต่งเกม)
+}
+
+/* direction: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'
+   หรือจะส่งเป็นพิกัด {x, y} เองก็ได้ */
+function getTargetDelta(direction='top-right'){
+  const margin = 24;
+  const cx = innerWidth / 2;
+  const cy = innerHeight / 2;
+
+  let tx = innerWidth - margin;
+  let ty = margin;
+
+  if (typeof direction === 'object' && direction && Number.isFinite(direction.x) && Number.isFinite(direction.y)){
+    tx = direction.x; ty = direction.y;
+  } else {
+    switch (direction){
+      case 'top-left':     tx = margin;            ty = margin;            break;
+      case 'bottom-right': tx = innerWidth-margin; ty = innerHeight-margin;break;
+      case 'bottom-left':  tx = margin;            ty = innerHeight-margin;break;
+      case 'top-right':
+      default:             tx = innerWidth-margin; ty = margin;            break;
+    }
+  }
+  return { dx: tx - cx, dy: ty - cy };
+}
+
+function launchEmojiToCorner(direction='top-right', durationMs=900){
+  const el = document.createElement('div');
+  el.className = 'fly-emoji';
+  el.textContent = pickEmoji();
+
+  const {dx, dy} = getTargetDelta(direction);
+  el.style.setProperty('--dx', dx + 'px');
+  el.style.setProperty('--dy', dy + 'px');
+  el.style.setProperty('--emoji-ms', durationMs + 'ms');
+
+  document.body.appendChild(el);
+  // trigger animation in next frame
+  requestAnimationFrame(()=> el.classList.add('go'));
+  el.addEventListener('animationend', ()=> el.remove(), {once:true});
+}
+/* ===== end Emoji reward ===== */
+
+
+/* === [เพิ่มใหม่] ตัวจับเวลาเกมแบบทั้งด่าน 2 นาที ไม่แสดงผล === */
+window.GAME_DURATION_MS = window.GAME_DURATION_MS || 120000; // ค่าเริ่มต้น 2 นาที (ตั้งได้ในหน้าปรับแต่งเกม)
+const GAME_DURATION_MS = window.GAME_DURATION_MS;   // (คงชื่อเดิมไว้ให้โค้ดส่วนอื่นอ้างถึงได้)
+let gameTimerId = null;
+let gameEndAt = 0;
+let remainingMs = window.GAME_DURATION_MS;
+
+function clearGameTimer(){
+  if (gameTimerId){ clearTimeout(gameTimerId); gameTimerId = null; }
+}
+
+function scheduleGameTimer(ms){
+  clearGameTimer();
+  gameTimerId = setTimeout(()=>{
+    // ครบเวลา → จบด่านทันที (สรุปคะแนน)
+    if(!ended){ endLevel(); }
+  }, Math.max(0, ms|0));
+}
+
+function startGameTimer(){
+  remainingMs = window.GAME_DURATION_MS;   // ใช้ค่าเวลาล่าสุดที่ตั้งไว้
+  gameEndAt = performance.now() + remainingMs;
+  scheduleGameTimer(remainingMs);
+startClockUI();     // เริ่มโชว์นาฬิกานับถอยหลังจากตัวจับเวลาเดิม
+}
+
+function pauseGameTimer(){
+  if (gameTimerId){
+    remainingMs = Math.max(0, gameEndAt - performance.now());
+    clearGameTimer();
+       pauseClockUI();     // พักการอัปเดตตัวเลข (ใช้ remainingMs ค้างไว้)
+  }
+}
+
+function resumeGameTimer(){
+  if (remainingMs > 0 && !ended){
+    gameEndAt = performance.now() + remainingMs;
+    scheduleGameTimer(remainingMs);
+        resumeClockUI();    // เดินนาฬิกาต่อ
+  }
+}
+
+  const BLANK_MS=800, Q_DROP_MS=600, Q_HOLD_MS=400, OPT_IN_MS=200, RESULT_MS=1000;
+  let running=false, ended=false, paused=false;
+  window.ended = ended; // ✅ sync ค่าเริ่มต้นไปยัง global
+  let score=0, round=0;
+  let roundTimer=null, timeLeft=0, awaitingAnswer=false;
+
+// === โหมดรอผู้เล่นกดยืนยัน (Tap-to-continue) ===
+let gateOpen = false;
+let afterRoundTimeoutId = null;  // ⬅ เก็บ timeout ที่จะเรียก spawnContinueEmojis
+
+function cancelPostRoundPhase(){
+  gateOpen = false;
+  if (afterRoundTimeoutId){
+    clearTimeout(afterRoundTimeoutId);
+    afterRoundTimeoutId = null;
+  }
+  clearContinueEmojis();  // ลบอีโมจิที่ลอยอยู่
+}
+
+const BONUS_EMOJIS = ['🌈','💰','🪙','💵','📖','🎁','🎃','🧸','🏆','🎷','🎓','👑'];   // (คงไว้ — ระบบจริงใช้ window.__GAME_EMOJI)
+
+function spawnContinueEmojis(n=1){
+  // ออกจากเกมแล้ว หรือไม่ได้อยู่ in-game → ไม่สร้าง
+  if (ended || !document.body.classList.contains('in-game')) return;
+
+  clearContinueEmojis();
+  gateOpen = true;
+
+  const PADDING = 12;            // กันไม่ให้ชิดขอบจอเกินไป
+  const HOLE_W_PCT = 0.40;       // สัดส่วนความกว้างรูตรงกลาง (40% ของจอ)
+  const HOLE_H_PCT = 0.34;       // สัดส่วนความสูงรูตรงกลาง (34% ของจอ)
+  const triesMax   = 60;
+  const holeW = Math.floor(innerWidth  * HOLE_W_PCT);
+  const holeH = Math.floor(innerHeight * HOLE_H_PCT);
+  const holeX = Math.floor((innerWidth  - holeW)/2);
+  const holeY = Math.floor((innerHeight - holeH)/2);
+  const holeRect = { x: holeX, y: holeY, w: holeW, h: holeH };
+
+  // ฟังก์ชันช่วย: กล่อง A กับ B ซ้อนกันไหม
+  const rectsOverlap = (ax,ay,aw,ah, bx,by,bw,bh) =>
+    (ax < bx + bw) && (ax + aw > bx) && (ay < by + bh) && (ay + ah > by);
+
+  for (let i=0; i<n; i++){
+    const e = document.createElement('div');
+e.className = 'tap-target glow';
+    e.textContent = (window.__GAME_EMOJI || '💰');   // อีโมจิเดียวทั้งเกม
+
+    // วางชั่วคราวเพื่อวัดขนาดจริง
+    e.style.left = '-9999px';
+    e.style.top  = '-9999px';
+    document.body.appendChild(e);
+
+    const r = e.getBoundingClientRect();
+    const w = r.width, h = r.height;
+
+    // กรอบสุ่มปลอดภัย (ลบขนาดอีโมจิออกแล้ว)
+    const minX = PADDING;
+    const maxX = Math.max(PADDING, innerWidth  - PADDING - w);
+    const minY = PADDING;
+    const maxY = Math.max(PADDING, innerHeight - PADDING - h);
+
+    // เผื่อกรณีจอเล็กมาก: ถ้ารูตรงกลางกินพื้นที่เกินไป → หดรูลงอัตโนมัติ
+    const holeTooWide  = (holeW >= (innerWidth  - PADDING*2 - w));
+    const holeTooTall  = (holeH >= (innerHeight - PADDING*2 - h));
+    const useHole = !(holeTooWide || holeTooTall);
+
+    let x=0, y=0, ok=false, tries=0;
+    while (tries++ < triesMax){
+      x = Math.round(minX + Math.random() * (maxX - minX));
+      y = Math.round(minY + Math.random() * (maxY - minY));
+
+      if (!useHole){
+        ok = true; // ถ้ารูใหญ่เกินจนแทบไม่มีที่วาง ให้ข้ามเงื่อนไขรู
+      }else{
+        ok = !rectsOverlap(x,y,w,h, holeRect.x, holeRect.y, holeRect.w, holeRect.h);
+      }
+      if (ok) break;
+    }
+
+    // ถ้ายังซ้อนรูหลังพยายามหลายครั้ง → “ดันออก” ไปชิดขอบรูฝั่งที่ใกล้สุด
+    if (!ok && useHole){
+      // ศูนย์กลางอิโมจิ
+      const cx = x + w/2, cy = y + h/2;
+      const hx1 = holeRect.x, hx2 = holeRect.x + holeRect.w;
+      const hy1 = holeRect.y, hy2 = holeRect.y + holeRect.h;
+
+      // หาระยะสั้นสุดไปยัง 4 ด้านของรู แล้วดันไปทิศนั้น
+      const dxL = Math.abs(cx - hx1);
+      const dxR = Math.abs(hx2 - cx);
+      const dyT = Math.abs(cy - hy1);
+      const dyB = Math.abs(hy2 - cy);
+
+      const minD = Math.min(dxL, dxR, dyT, dyB);
+      if (minD === dxL) x = hx1 - w - 1;        // ดันไปซ้ายของรู
+      else if (minD === dxR) x = hx2 + 1;       // ดันไปขวาของรู
+      else if (minD === dyT) y = hy1 - h - 1;   // ดันขึ้นเหนือรู
+      else                   y = hy2 + 1;       // ดันลงใต้รู
+
+      // สุดท้าย clamp กลับเข้ากรอบปลอดภัย
+      x = Math.max(minX, Math.min(maxX, x));
+      y = Math.max(minY, Math.min(maxY, y));
+    }
+
+    e.style.left = x + 'px';
+    e.style.top  = y + 'px';
+    e.addEventListener('click', () => {
+      playSfx(eatSound, VOL_EAT);
+    e.classList.add('disappear');
+      // รอแอนิเมชันหายเสร็จ (ต้องตรงกับ 320ms ใน CSS)
+      setTimeout(() => {
+        e.remove();
+        proceedNextRound();   
+      }, 320);
+    }, { once:true });
+  }
+}
+
+function clearContinueEmojis(){
+  document.querySelectorAll('.tap-target').forEach(n=> n.remove());
+}
+
+function proceedNextRound(){
+  if (!gateOpen) return;
+  gateOpen = false;
+
+  // ✅ หลักการใหม่: การไปคำถามชุดใหม่ = ได้ 1 คะแนน
+  score += 1;
+  updateHUD();
+
+  clearContinueEmojis();
+  nextRound();
+}
+
+  let driftTimers = [];
+  function clearDrifts(){ driftTimers.forEach(id=>clearInterval(id)); driftTimers=[]; }
+  function clearRoundObjects(){ 
+          clearDrifts(); document.querySelectorAll('.option').forEach(n=>n.remove()); 
+}
+
+function restorePlayfield(){
+  game.style.visibility = 'visible';
+  qBox.style.display    = 'block';
+}
+
+function freezePlayfield(on){
+  awaitingAnswer = false;           // ห้ามตอบต่อ
+  stopTimebar();                    // กันแถบเวลา (ถ้ามี)
+  clearRoundObjects();              // ลบวงกลม + เคลียร์ interval เคลื่อนที่
+  // ซ่อน/ล้างคำถามและรูป
+  qBox.textContent = '';
+  qBox.style.display = on ? 'none' : 'block';
+  if (qImg){
+    qImg.style.display = on ? 'none' : 'block';
+    if(on) qImg.removeAttribute('src');
+  }
+  game.style.visibility = on ? 'hidden' : 'visible';
+}
+
+  function updateHUD(){ renderGold(score); 
+}
+
+function resetState(){ 
+    clearCountdown();
+   cancelPostRoundPhase();   // กัน timeout ค้างจากรอบก่อน
+  running = false;
+  ended   = true;
+  window.ended = ended;
+  paused  = false;
+
+  clearRoundObjects();
+  clearGameTimer();
+  if (roundTimer){ clearInterval(roundTimer); roundTimer = null; }
+  document.body.classList.remove('in-game');
+  score = 0;
+  round = 0;
+  timeLeft = 0;
+  awaitingAnswer = false;
+  updateHUD();
+
+  qBox.textContent = '';
+  qBox.style.top = '-160px';
+  qBox.style.display = 'none';
+  if (qImg) {
+    qImg.style.display = 'none';
+    qImg.removeAttribute('src');
+  }
+
+  stopTimebar();
+  resetClockUI();
+  game.style.visibility = 'visible';   // เผื่อถูกซ่อนไว้ตอนจบเกม
+}
+
+// ✅ [เพิ่มใหม่] เคลียร์จอ+เสียงแบบทันที (กันปุ่มค้างข้ามด่าน)
+function hardCleanupNow({ stopBgm = true } = {}){
+  // ✅ สำคัญ: ล้าง countdown ที่อาจกำลังนับอยู่ (กัน startGame ยิงเองตอนกลับเมนู)
+  clearCountdown();
+
+  // 1) ตัดสถานะเกมทันที
+  awaitingAnswer = false;
+  gateOpen = false;
+  running = false;
+  paused = false;
+  ended = true;
+  window.ended = true;
+
+
+  // 2) เคลียร์ timer/interval/timeout ทุกตัวที่เกี่ยวกับรอบ
+  cancelPostRoundPhase();        // เคลียร์ afterRoundTimeoutId + ลบ tap-target
+  clearGameTimer();              // เคลียร์ setTimeout จบด่าน 2 นาที
+  if (roundTimer){ clearInterval(roundTimer); roundTimer = null; }
+  clearDrifts();                 // เคลียร์ setInterval ที่ทำให้ปุ่มลอย
+
+  // 3) ลบวัตถุที่สร้างแบบไดนามิกทั้งหมด (สำคัญสุด!)
+  document.querySelectorAll('.option, .tap-target, .fly-emoji').forEach(n=> n.remove());
+
+  // 4) เคลียร์ UI คำถาม/รูป และทำให้สนาม “สะอาด”
+  qBox.textContent = '';
+  qBox.style.display = 'none';
+  qBox.style.visibility = 'hidden';
+  qBox.classList.remove('in-pre','in-go','out-left','out-right','fx');
+
+  if (qImg){
+    qImg.onload = null;
+    qImg.onerror = null;
+    qImg.removeAttribute('src');
+    qImg.style.display = 'none';
+    qImg.classList.remove('in-pre','in-go','out-left','out-right','fx');
+  }
+
+  stopTimebar();
+  stopClockUI();
+  resetClockUI();
+
+  // 5) หยุดเสียงทุกตัวทันที (รวม voice ที่กำลังเล่น)
+  const audios = [voiceAudio, hitSound, winSound, selectSound, eatSound, wrongSound, bgm];
+  audios.forEach(a=>{
+    try{
+      if(!a) return;
+      a.pause();
+      a.currentTime = 0;
+    }catch(_){}
+  });
+
+  // ถ้าบอสไม่อยากให้ BGM ดับตอนกลับเมนู ให้ stopBgm=false ได้
+  if (!stopBgm && bgm){
+    try{ bgm.play().catch(()=>{}); }catch(_){}
+  }
+
+  // 6) ถอด class โหมดเล่นเกมออก
+  document.body.classList.remove('in-game');
+  document.body.classList.remove('prestart');
+
+  // 7) ทำให้สนามมองเห็น/ไม่ค้าง hidden (กันเคสจบด่านซ่อน game ไว้)
+  game.style.visibility = 'visible';
+}
+
+
+  function showToast(payload){
+    const ansImg = document.getElementById('ansImg');
+    const data = (typeof payload === 'object' && payload) ? payload : { q:String(payload||''), a:'', ok:false };
+    const { q='', a='', ok=false } = data;
+    const esc = (s)=> String(s||'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    toast.innerHTML = `<span class="q">${esc(q)}</span><span class="a">${esc(a||'—')}</span><span class="r ${ok?'ok':'bad'}">${ok?'ถูกต้อง':'ไม่ถูกต้อง'}</span>`;
+    toast.style.display='inline-block';
+    if(ansImg){ ansImg.onerror=()=>{ansImg.style.display='none'}; ansImg.src='image/ans1.png'; ansImg.style.display='block'; }
+    const playFlashIn = (el,cover=false)=>{ if(!el)return; el.classList.remove('flash-in','flash-in-cover'); void el.offsetWidth; el.classList.add(cover?'flash-in-cover':'flash-in'); el.addEventListener('animationend',()=>el.classList.remove('flash-in','flash-in-cover'),{once:true}); };
+    playFlashIn(ansImg,true); playFlashIn(toast,false);
+    setTimeout(()=>{ toast.style.display='none'; if(ansImg) ansImg.style.display='none'; }, RESULT_MS);
+  }
+
+// ตัดระบบแถบเวลา + ตัวจับเวลาออก
+function startTimebar(){}                 // no-op
+function stopTimebar(){}                  // no-op
+function updateTimebar(){}                // no-op
+
+function dropQuestion(text, imgSrc){
+  // ข้อความ
+  qBox.textContent = String(text);
+
+  // รีเซ็ตของค้างจากรอบก่อน
+  qBox.style.transition = '';
+  qImg.style.transition = '';
+  qBox.style.opacity = '';
+  qImg.style.opacity = '';
+  qBox.style.pointerEvents = 'auto';
+  qBox.style.top = 'var(--qTop)';
+  qBox.style.display = 'block';
+
+  // ซ่อนข้อความไว้จนกว่ารูปจะพร้อม
+  qBox.style.visibility = 'hidden';
+
+  // รีเซ็ตคลาส FX
+  qBox.classList.remove('out-left','out-right','in-go','in-pre');
+  qImg.classList.remove('out-left','out-right','in-go','in-pre');
+  qImg.classList.add('fx','in-pre');   // qBox ไม่มี fx/in-pre แล้ว
+
+  // รูปภาพ
+  if (qImg){
+    if (imgSrc){
+      qImg.style.display = 'none';
+
+      const startIn = () => {
+        qImg.style.display = 'block';
+        qBox.style.visibility = 'visible';  // ✅ โชว์ข้อความเมื่อรูปพร้อมแล้ว
+        requestAnimationFrame(() => {
+          // ใส่คลาสเข้าให้รูป (และจะใส่ให้ qBox ถ้าต้องการเอฟเฟกต์ข้อความด้วย)
+          qImg.classList.add('in-go');
+          // ถ้าอยากให้ข้อความนิ่ง ๆ ไม่ต้องใส่ in-go ให้ qBox
+          // qBox.classList.add('in-go');
+        });
+      };
+      const textOnly = () => {
+        qImg.style.display = 'none';
+        qBox.style.visibility = 'visible';   // ✅ รูปไม่มา แต่ปล่อยข้อความได้
+        // ถ้าอยากให้ข้อความนิ่ง ๆ ก็คงไว้แบบไม่มี in-go
+        // requestAnimationFrame(() => qBox.classList.add('in-go'));
+      };
+
+qImg.onload  = startIn;
+qImg.onerror = textOnly;
+
+// ใช้รูปจากแคชถ้ามี (ขึ้นทันที ไม่ต้องรอเครือข่าย/Decode ใหม่)
+const cached = __imgElemCache.get(imgSrc);
+if (cached && cached.complete && cached.naturalWidth > 0){
+  qImg.src = cached.src;
+  // บางบราวเซอร์ onload อาจไม่ยิงเมื่อใช้ src เดิม → เรียก startIn เอง
+  if (qImg.complete && qImg.naturalWidth > 0) startIn();
+} else {
+  // เติมแคชแบบ async แล้วค่อยตั้ง src
+  warmDecode(imgSrc).then(img=>{
+    qImg.src = img.src;
+    if (qImg.complete && qImg.naturalWidth > 0) startIn();
+  }).catch(()=>{
+    qImg.src = imgSrc;
+  });
+}
+
+      if (qImg.complete && qImg.naturalWidth > 0) startIn();
+} else {
+  // ไม่มีรูป → เล่นเอฟเฟกต์กับ qBox
+  qImg.style.display = 'none';
+  qImg.removeAttribute('src');
+
+  // รีเซ็ตแล้วใส่คลาส FX ให้ qBox
+  qBox.classList.remove('fx','in-pre','in-go','out-left','out-right');
+  qBox.classList.add('fx','in-pre');
+  qBox.style.visibility = 'visible';
+
+  requestAnimationFrame(() => {
+    qBox.classList.add('in-go');     // ✅ ทำให้รอบแรกเฟด/เลื่อนเข้าด้วย
+  });
+}
+
+  }
+}
+
+  /* ---------- ตัวเลือก 2 วงกลมด้านซ้าย/ขวา ---------- */
+  function clearOptionGlows(){ document.querySelectorAll('.option.circle.glow').forEach(n=>n.classList.remove('glow')); }
+  function glowGold(el){ if(!el) return; el.classList.add('glow'); }
+  function spawnTwoCircles(correctTag /* 'living'|'non' */){
+    const SIDE_W = innerWidth / 3;
+    const PAD = 16;
+    const order = Math.random()<0.5 ? ['left','right'] : ['right','left'];
+    const defs = [
+      { key:'non',    text:'สิ่งไม่มีชีวิต', cls:'non',  side:order[0] },
+      { key:'living', text:'สิ่งมีชีวิต',     cls:'live', side:order[1] },
+    ];
+    defs.forEach(def=>{
+      const el = document.createElement('div');
+            // เพิ่มคลาส in-anim เพื่อให้เล่นเอฟเฟกต์เข้า
+            el.className = `option circle ${def.cls} in-anim`;
+
+      el.dataset.correct = String(def.key === correctTag);
+      el.dataset.side = def.side; 
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = def.text;
+      el.appendChild(label);
+      game.appendChild(el);
+
+// ===== วัดขนาดจริงแบบไม่โดน transform แล้วค่อยวาง =====
+const SAFE_PAD = 12; // ขอบปลอดภัยรอบจอ
+
+// ถอด transform ชั่วคราวเพื่อวัดขนาดจริง
+const prevTransform = el.style.transform;
+el.style.transform = 'none';
+
+const cs = getComputedStyle(el);
+const core = parseFloat(cs.getPropertyValue('--c-sz')) || parseFloat(cs.width) || 180;
+const border =
+  (parseFloat(cs.borderLeftWidth)  || 0) +
+  (parseFloat(cs.borderRightWidth) || 0);
+
+// ขนาดจริงเมื่อ scale(1)
+const realSize = Math.round(core + border);
+
+// คืน transform เดิม + ปล่อยให้ in-anim ทำงานต่อ
+el.style.transform = prevTransform;
+
+// โซนคงที่แนวตั้ง (กันหัวท้าย)
+const yMin = 110;
+const yMax = Math.max(140, innerHeight - realSize - SAFE_PAD);
+
+// โซนแนวนอนซ้าย/ขวาแบบ “ไม่เกิน 1/3 จอ” และไม่ให้ล้น
+const totalMaxX = innerWidth - realSize - SAFE_PAD;
+
+// เริ่ม-จบโซน 1/3 ซ้าย/ขวา
+const leftZoneStart  = SAFE_PAD;
+const leftZoneEnd    = Math.max(SAFE_PAD, Math.min(totalMaxX, (innerWidth / 3) - SAFE_PAD));
+
+const rightZoneStart = Math.max(SAFE_PAD, Math.min(totalMaxX, Math.ceil((innerWidth * 2) / 3)));
+const rightZoneEnd   = totalMaxX;
+
+// เลือกช่วงตามฝั่ง
+let xMin, xMax;
+if (def.side === 'left') {
+  xMin = leftZoneStart;
+  xMax = leftZoneEnd - realSize; // กันขอบจริง
+} else {
+  xMin = rightZoneStart;
+  xMax = rightZoneEnd;
+}
+
+// ถ้าจอแคบจนช่วงติดลบ → ใช้ช่วงทั้งจอ
+if (!isFinite(xMin) || !isFinite(xMax) || xMin > xMax) {
+  xMin = SAFE_PAD;
+  xMax = totalMaxX;
+}
+
+// ตั้งค่าตำแหน่งเริ่มต้นปลอดภัย
+const nx0 = Math.round(xMin + Math.random() * Math.max(0, xMax - xMin));
+const ny0 = Math.round(yMin + Math.random() * Math.max(0, yMax - yMin));
+el.style.left = nx0 + 'px';
+el.style.top  = ny0 + 'px';
+
+// ให้เคลื่อนแบบสุ่ม โดยยังคงอยู่ในช่วงปลอดภัย
+const id = setInterval(() => {
+  const nx = Math.round(xMin + Math.random() * Math.max(0, xMax - xMin));
+  const ny = Math.round(yMin + Math.random() * Math.max(0, yMax - yMin));
+  el.style.left = nx + 'px';
+  el.style.top  = ny + 'px';
+}, 3000 + Math.random() * 1300);
+driftTimers.push(id);
+
+
+      el.addEventListener('click', ()=> tryAnswer(el));
+    });
+  }
+
+  // ===== [LEVEL 1] วงกลม 2 ช้อยส์จากคำตอบรายข้อ =====
+function spawnTwoAnswerCircles(choices, correctIndex){
+  const order = Math.random()<0.5 ? ['left','right'] : ['right','left'];
+  const defs = [
+    { idx:0, text: choices[0], side: order[0], cls:'choiceA' },
+    { idx:1, text: choices[1], side: order[1], cls:'choiceB' },
+  ];
+  defs.forEach(def=>{
+    const el = document.createElement('div');
+    el.className = `option circle in-anim ${def.cls}`;  // << ใช้คลาส ไม่ใช้ style.border
+    el.dataset.side = def.side;
+    el.dataset.correct = String(def.idx === correctIndex);
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = def.text;
+    el.appendChild(label);
+    game.appendChild(el);
+
+    // ===== โค้ดคำนวณตำแหน่ง/การเคลื่อนที่ (เหมือนเดิม) =====
+    const SAFE_PAD = 12;
+    const prevTransform = el.style.transform;
+    el.style.transform = 'none';
+    const cs = getComputedStyle(el);
+    const core = parseFloat(cs.getPropertyValue('--c-sz')) || parseFloat(cs.width) || 180;
+    const border = (parseFloat(cs.borderLeftWidth)||0)+(parseFloat(cs.borderRightWidth)||0);
+    const realSize = Math.round(core + border);
+    el.style.transform = prevTransform;
+
+    const yMin = 110;
+    const yMax = Math.max(140, innerHeight - realSize - SAFE_PAD);
+    const totalMaxX = innerWidth - realSize - SAFE_PAD;
+
+    const leftZoneStart  = SAFE_PAD;
+    const leftZoneEnd    = Math.max(SAFE_PAD, Math.min(totalMaxX, (innerWidth / 3) - SAFE_PAD));
+    const rightZoneStart = Math.max(SAFE_PAD, Math.min(totalMaxX, Math.ceil((innerWidth * 2) / 3)));
+    const rightZoneEnd   = totalMaxX;
+
+    let xMin, xMax;
+    if (def.side === 'left'){ xMin = leftZoneStart; xMax = leftZoneEnd - realSize; }
+    else { xMin = rightZoneStart; xMax = rightZoneEnd; }
+    if (!isFinite(xMin) || !isFinite(xMax) || xMin > xMax){ xMin = SAFE_PAD; xMax = totalMaxX; }
+
+    const nx0 = Math.round(xMin + Math.random() * Math.max(0, xMax - xMin));
+    const ny0 = Math.round(yMin + Math.random() * Math.max(0, yMax - yMin));
+    el.style.left = nx0 + 'px';
+    el.style.top  = ny0 + 'px';
+
+    // ยกเลิกการขยับเป็นระยะ เพื่อให้ตำแหน่งนิ่ง
+    // (ลบทิ้งทั้งบล็อก setInterval เดิม)
+
+    el.addEventListener('click', ()=> tryAnswer(el));
+  });
+}
+
+
+function tryAnswer(el){
+    if (ended) return;   // ❗ จบเกมแล้ว ห้ามกดตอบ
+  if(!awaitingAnswer) return;
+const ok = (el.dataset.correct === 'true');
+awaitingAnswer = false;
+
+// 🔸 ให้ "ทั้งสองตัวเลือก" fade หายพร้อมกัน
+document.querySelectorAll('.option').forEach(btn=>{
+// 🔊 เล่นเสียงตามผลลัพธ์ ตอน "เลือกคำตอบ"
+try{
+  if (ok) {
+    playSfx(hitSound, VOL_HIT);        // ถูก → เล่น image/correct.mp3
+  } else {
+    playSfx(wrongSound, VOL_WRONG);     // ผิด → เล่น image/wrong.mp3
+  }
+}catch(_){}
+
+  btn.classList.add('fade-out');
+  btn.addEventListener('animationend', ()=> btn.remove(), {once:true});
+});
+
+// (ไม่ต้องรอเฉพาะปุ่มที่ถูกเลือกแล้วค่อยลบอีกที)
+
+
+  // ===== NEW: สไลด์ qBox + qImg ออกไปทิศทางที่เลือก แล้ว "รอ" ให้จบก่อน =====
+  const side = el.dataset.side || ((el.getBoundingClientRect().left < innerWidth/2) ? 'left' : 'right');
+
+  // รีเซ็ตสถานะเข้า แล้วสั่งออก
+  qBox.classList.remove('in-pre','in-go','out-left','out-right');
+  qImg.classList.remove('in-pre','in-go','out-left','out-right');
+  qBox.classList.add('fx', side==='left' ? 'out-left' : 'out-right');
+  qImg.classList.add('fx', side==='left' ? 'out-left' : 'out-right');
+
+  // รอ transition ของทั้ง qBox และ qImg (มี timeout กันพลาด)
+  waitForBothTransitions([qBox, qImg], 600).then(()=>{
+    // จบเอฟเฟกต์แล้ว ค่อยไปสรุปผลรอบ
+    endRound(ok, el, false);
+  });
+
+  // (ตัด selectSound ออก — ตอนนี้เราเล่นถูก/ผิดไปแล้วด้านบน)
+}
+
+/* Helper: รอจนกว่าทุก element จะยิง 'transitionend' อย่างน้อย 1 ครั้ง หรือครบ timeout (ms) */
+function waitForBothTransitions(els, timeoutMs=600){
+  const once = (node, type) => new Promise(res=>{
+    let done=false;
+    const h = ()=>{ if(!done){ done=true; node.removeEventListener(type,h); res(); } };
+    node.addEventListener(type, h, {once:true});
+    // กันกรณีไม่มี transition หรือคลาสซ้ำเดิม
+    setTimeout(h, timeoutMs);
+  });
+  return Promise.all( (els||[]).map(n=> once(n,'transitionend')) );
+}
+
+
+function endRound(ok, pickedElOrNull, timeout=false){
+  clearInterval(roundTimer); stopTimebar();
+  // (ไม่ต้องเล่น hitSound ที่นี่แล้ว — เราเล่นไปตอนคลิกเลือกแล้ว)
+
+
+  // อัปเดตคะแนนก่อน แล้วทำเอฟเฟกต์ตัวเลขลอย
+if (ok) {
+  score += 1;                    // ตอบถูก +1
+} else {
+  score = Math.max(0, score - 1);  // ตอบผิด -1 แต่ไม่ต่ำกว่า 0
+}
+updateHUD();
+flyScoreForEl(pickedElOrNull || null, ok); // แสดง +1/-1 ตรงกลางจอเหมือนเดิม
+
+// เก็บ timeout id ไว้เพื่อจะได้เคลียร์ตอนออกเกม
+afterRoundTimeoutId = setTimeout(()=>{
+  // ออกจากเกม/กดเมนูไปแล้ว ไม่ต้องสร้างอีโมจิ
+  if (ended || !document.body.classList.contains('in-game')) return;
+
+  // เก็บกวาดรอบเดิม
+  const hide = (el)=>{ if(!el) return; el.style.transition='none'; el.style.opacity='0'; el.style.pointerEvents='none'; };
+  hide(qBox);
+  document.querySelectorAll('.option').forEach(hide);
+  timebarWrap.style.opacity='0';
+
+  // เคลียร์ของเก่า (แต่ "ยังไม่" ไปรอบถัดไป)
+  clearRoundObjects(); 
+  qBox.textContent=''; 
+  qBox.style.opacity='1'; 
+  timebarWrap.style.opacity='1';
+
+  round++; updateHUD();
+  if(qImg){ qImg.style.display='none'; qImg.removeAttribute('src'); }
+
+  // ★ แทนที่จะ nextRound() เลย → เปิด “เกท” รอผู้เล่นกดอีโมจิ
+  spawnContinueEmojis(1);   // ปรับจำนวนได้
+}, 600);
+
+
+}
+
+
+/* ===== โจทย์ทั้งหมดมาจาก "คลังโจทย์" ที่ครูเพิ่มเองในหน้าตั้งค่า =====
+   1 ข้อ = { prompt (ข้อความโจทย์), imgUrl (ภาพคำตอบที่ถูก), voiceUrl (เสียง, มี/ไม่มีก็ได้) }
+   ระบบสุ่มโจทย์: ใช้ครบทุกข้อก่อนวนใหม่ (ดู window.QB)
+*/
+function drawQuestion(){
+  const raw = (window.QB ? window.QB.nextQuestion() : null);
+  if (!raw) return { mode:1, question:'', img:undefined, id:null, imgUrl:'', voiceUrl:null };
+  return {
+    mode: 1,
+    question: raw.prompt || '',
+    img: undefined,               // กล่องโจทย์เป็นข้อความ (ภาพอยู่ที่ตัวเลือกซ้าย/ขวา)
+    id: raw.id,
+    imgUrl: raw.imgUrl || '',
+    voiceUrl: raw.audioUrl || null
+  };
+}
+
+
+function nextRound(){
+    if (ended) return;   // ❗ ถ้าจบเกมแล้ว ไม่ต้องสร้างรอบใหม่
+  clearRoundObjects(); awaitingAnswer=false; stopTimebar();
+  qBox.textContent='';
+
+  setTimeout(()=>{
+    const q = drawQuestion();
+    dropQuestion(q.question, q.img);
+// 🔊 เสียงอ่านโจทย์ (ถ้าข้อนั้นมีไฟล์เสียง)
+playQuestionVoiceSmart(window.currentLevel, q);
+
+
+
+    setTimeout(()=>{
+      // ระบบรูปภาพซ้าย-ขวา (ภาพจากคลังโจทย์)
+      if ([1,2,3].includes(window.currentLevel)){
+        spawnTwoImageOptions(q, window.currentLevel);
+      } else if (q.mode === 0){
+        spawnTwoCircles(q.correctTag);
+      } else {
+        spawnTwoAnswerCircles(q.choices, q.correctIndex);
+      }
+      awaitingAnswer = true;
+    }, OPT_IN_MS);
+
+
+  }, Q_DROP_MS + Q_HOLD_MS);
+}
+
+function startRoundTimer(){
+  // ไม่ใช้ตัวจับเวลาอีกต่อไป — แค่เปิดให้ตอบได้
+  awaitingAnswer = true;
+}
+
+  function startGame(){
+  ensurePreloadForLevel(window.currentLevel);
+  if (!IMAGES_READY){
+    const st = document.getElementById('startTitle');
+    if (st) st.textContent = `กำลังเตรียมภาพ ${__preloadDone}/${__preloadTotal} ...`;
+    // เช็คซ้ำจนกว่าจะพร้อม แล้วค่อยเริ่ม
+    const waitId = setInterval(()=>{
+      if (IMAGES_READY){
+        clearInterval(waitId);
+        startGame(); // เรียกตัวเองอีกครั้งเมื่อพร้อม
+      }
+    }, 120);
+    return; 
+  }
+
+    document.body.classList.remove('prestart');
+    document.body.classList.add('in-game');   
+    running=true; ended=false; paused=false;
+        window.ended = ended; 
+    overlay.style.visibility='hidden'; overlay.style.opacity='0';
+    score=0; round=0; updateHUD();
+        startGameTimer(); 
+    nextRound();
+  }
+
+  // ======== จบด่าน (แก้ใหม่: หยุดสนามเกมทั้งหมดเมื่อสรุปคะแนน) ========
+  function endLevel(){
+        clearCountdown();
+    ended = true;
+        window.ended = ended; // ✅ อัปเดตค่า global
+    running = false;
+    clearGameTimer();
+    stopClockUI();
+
+    // 🔒 หยุดและซ่อนสนามเกมทั้งหมด
+    awaitingAnswer = false;
+    stopTimebar();
+    clearRoundObjects();               
+    qBox.textContent = '';             
+    cancelPostRoundPhase(); // ยกเลิก timeout + ลบ tap-target ที่อาจสร้างไว้
+    document.querySelectorAll('.tap-target, .fly-emoji, .option').forEach(n=> n.remove());
+    qBox.style.display = 'none';     
+    if (qImg){
+      qImg.style.display = 'none';     
+      qImg.removeAttribute('src');
+    }
+    game.style.visibility = 'hidden';    // ซ่อนสนามเกมทั้งหมด (ไม่ให้รันต่อ)
+
+    // อัปเดตคะแนน
+    finalScoreEl.textContent = String(score);
+
+    // ★ ใส่อีโมจิตามช่วงคะแนน
+    const badgeEl = document.getElementById('scoreBadge');
+    badgeEl.textContent = getBadgeEmoji(score);
+
+    bgm?.pause?.();
+    winSound?.play?.().catch(()=>{});
+
+    overlay.style.visibility = 'visible';
+    overlay.style.opacity    = '1';
+  }
+
+
+  function getBadgeEmoji(sc){
+    if (sc <= 5)  return '❤️';    // 0–5
+    if (sc <= 10) return '🥇';    // 6–10
+    if (sc <= 15) return '🏆';    // 11–15
+    return '🏆';
+  }
+
+
+function pauseGame(){
+  if(!running||paused) return;
+  paused = true;
+  clearInterval(roundTimer);
+  document.querySelectorAll('.option').forEach(n=> n.style.pointerEvents='none');
+  pauseGameTimer();
+}
+
+  function resumeGame(){ if(!paused||ended)return; paused=false; 
+        document.querySelectorAll('.option').forEach(n=> n.style.pointerEvents='auto'); 
+    bgm?.play?.().catch(()=>{}); 
+
+        resumeGameTimer(); 
+}
+  document.getElementById('pauseBtn')?.addEventListener('click', ()=>{ const b=document.getElementById('pauseBtn'); if(!paused){ pauseGame(); b.classList.add('paused'); b.title='เล่นต่อ'; } else { resumeGame(); b.classList.remove('paused'); b.title='พัก / เล่นต่อ'; } });
+  
+
+document.getElementById('quickRestart')?.addEventListener('click', ()=>{
+  // ✅ เคลียร์ทุกอย่างแบบทันที (กันปุ่มค้าง)
+  hardCleanupNow({ stopBgm: true });
+
+  // UI กลับเมนู
+  overlay.style.visibility='hidden';
+  overlay.style.opacity='0';
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('landing').classList.remove('hide');
+
+  // ถ้าต้องการให้เพลงเมนูเล่นต่อ
+  try{
+    bgm.currentTime = 0;
+    bgm.play().catch(()=>{});
+  }catch(_){}
+});
+
+
+
+
+  restartBtn.addEventListener('click', ()=>{
+       cancelPostRoundPhase();
+    restorePlayfield();   
+    overlay.style.visibility='hidden';
+    overlay.style.opacity='0';
+    resetState();
+    bgm.currentTime = 0;
+        ensurePreloadForLevel(window.currentLevel);   // << เติมให้ชัวร์
+    bgm.play().catch(()=>{});
+    startGame();
+  });
+
+
+selectLevelBtn.addEventListener('click', ()=>{
+  // ✅ เคลียร์จอ/ปุ่ม/เสียงทั้งหมดก่อนกลับเมนู
+  hardCleanupNow({ stopBgm: true });
+
+  ensurePreloadForLevel(window.currentLevel);   // เติมของด่านล่าสุดไว้ก่อน
+  document.getElementById('landing').classList.remove('hide');
+  document.getElementById('startScreen').style.display='none';
+  overlay.style.visibility='hidden';
+  overlay.style.opacity='0';
+
+  // เพลงเมนู
+  try{
+    bgm.currentTime = 0;
+    bgm.play().catch(()=>{});
+  }catch(_){}
+});
+
+
+
+  // start screen
+  const startScreen  = document.getElementById('startScreen');
+  const startBtn     = document.getElementById('startBtn');
+  const countdownEl  = document.getElementById('countdown');
+
+let countdownItv = null;
+function clearCountdown(){
+  if (countdownItv){
+    clearInterval(countdownItv);
+    countdownItv = null;
+  }
+  countdownEl.style.display = 'none';
+  countdownEl.textContent = '3';
+  startBtn.style.display = 'inline-block';
+  startBtn.disabled = false;
+  startBtn.style.pointerEvents = 'auto';
+}
+
+
+  function openStart(autoCountdown=true){
+  clearCountdown();
+    document.body.classList.add('prestart');  
+    startScreen.style.display='flex';
+  
+if (autoCountdown) {
+  let n = 3;
+  countdownEl.textContent = n;
+  countdownEl.style.display = 'block';
+
+  countdownItv = setInterval(() => {
+    n--;
+    if (n > 0) {
+      countdownEl.textContent = n;
+    } else {
+      clearInterval(countdownItv);
+      countdownItv = null;
+      startScreen.style.display = 'none';
+      startGame();
+    }
+  }, 1000);
+}
+
+    else {
+      startBtn.disabled=false; startBtn.style.pointerEvents='auto';
+      startBtn.style.display='inline-block'; countdownEl.style.display='none';
+    }
+  }
+  startBtn?.addEventListener('click', ()=>{
+      clearCountdown(); 
+    if(startBtn.disabled) return;
+    startBtn.disabled=true; startBtn.style.pointerEvents='none';
+    startBtn.style.display='none';
+    
+let n = 3;
+countdownEl.textContent = n;
+countdownEl.style.display = 'block';
+
+countdownItv = setInterval(() => {
+  n--;
+  if (n > 0) {
+    countdownEl.textContent = n;
+  } else {
+    clearInterval(countdownItv);
+    countdownItv = null;
+    startScreen.style.display = 'none';
+    startGame();
+    startBtn.disabled = false;
+    startBtn.style.pointerEvents = 'auto';
+  }
+}, 1000);
+
+  });
+
+
+  document.getElementById('guideBtn')?.addEventListener('click', ()=>{ document.getElementById('landing').classList.add('hide'); document.getElementById('guideScreen').style.display='flex' });
+  document.getElementById('guideBack')?.addEventListener('click', ()=>{ document.getElementById('guideScreen').style.display='none'; document.getElementById('landing').classList.remove('hide') });
+
+  // visibility pause
+  let wasRunning=false;
+  function uiBlockingOpen(){
+    const landing=document.getElementById('landing');
+    const startOpen = startScreen && startScreen.style.display!=='none';
+    const guide=document.getElementById('guideScreen');
+    const guideOpen = getComputedStyle(guide).display!=='none';
+    const overlayOpen = overlay.style.visibility==='visible';
+    return overlayOpen || (!landing.classList.contains('hide')) || startOpen || guideOpen;
+  }
+  function handleHidden(){ wasRunning = running && !ended && !uiBlockingOpen(); if(wasRunning) pauseGame() }
+  function handleVisible(){ if(wasRunning && paused && !ended && !uiBlockingOpen()) resumeGame(); wasRunning=false }
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) handleHidden(); else handleVisible() });
+  window.addEventListener('blur', handleHidden); window.addEventListener('focus', handleVisible);
+
+})();
+</script>
+
+<!-- ===== คำสั่งเสียง (ถ้าไม่มีก็ข้ามอัตโนมัติ) ===== -->
+<script>
+(function(){
+  const micBtn   = document.getElementById('micBtn'); // ไม่มีปุ่ม = ไม่ทำงาน
+  if(!micBtn) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ micBtn.textContent='🎤 ไม่รองรับ'; micBtn.disabled=true; return }
+  const rec = new SR(); rec.lang='th-TH'; rec.continuous=true; rec.interimResults=true;
+  function tokensFrom(s){ s=(s||'').toLowerCase().trim(); s=s.replace(/\s*(ค่ะ|ครับ|คะ|ฮะ)$/,''); return s.split(/[\s,，。\.!?:;、]+/).filter(Boolean) }
+  function currentOptionsMap(){ const map=new Map(); 
+
+document.querySelectorAll('.option').forEach(n=>{ 
+     const t=(n.textContent||'').trim().toLowerCase(); if(!map.has(t)) map.set(t,[]); map.get(t).push(n) }); return map }
+  function pickNearest(arr){ return arr[0] }
+  function tryFire(phrase){ const toks=tokensFrom(phrase); if(!toks.length) return false; const cmap=currentOptionsMap(); for(const t of toks){ if(cmap.has(t)){ const node = pickNearest(cmap.get(t)); node?.click(); return true } } return false }
+  rec.onresult=(e)=>{ for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i]; const txt=(r[0]?.transcript||'').trim(); if(!txt) continue; tryFire(txt) } };
+})();
+</script>
+
+<!-- ===== Pose (มือเป็นวงกลมแตะเลือกช้อยส์) ===== -->
+<script type="module">
+import {PoseLandmarker, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3";
+const camBtn = document.getElementById('camBtn');
+const video  = document.getElementById('cameraMirror');
+const cvs    = document.getElementById('camCanvas');
+const ctx    = cvs.getContext('2d', { alpha: true });
+const DETECT_W = 320;
+let detectCanvas = document.createElement('canvas');
+let detectCtx = detectCanvas.getContext('2d', { alpha:false, desynchronized:true });
+let CAM_ON=false, landmarker=null, raf=0, stream=null;
+
+function fitCanvas(){ const dpr = CAM_ON? 1 : Math.max(1, window.devicePixelRatio||1); cvs.width=Math.round(innerWidth*dpr); cvs.height=Math.round(innerHeight*dpr); cvs.style.width=innerWidth+'px'; cvs.style.height=innerHeight+'px'; ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr,dpr) }
+fitCanvas(); addEventListener('resize', fitCanvas);
+function coverCropRect(){ const vw=video.videoWidth||640, vh=video.videoHeight||480; const sw=innerWidth, sh=innerHeight; const scale=Math.max(sw/vw, sh/vh); const sW=Math.round(sw/scale), sH=Math.round(sh/scale); const sX=Math.round((vw-sW)/2), sY=Math.round((vh-sH)/2); return {sX,sY,sW,sH,vw,vh,sw,sh} }
+function mapToScreen(nx,ny){ const {sX,sY,sW,sH,vw,vh,sw,sh} = coverCropRect(); const px=nx*vw, py=ny*vh; const u=(px-sX)/sW, v=(py-sY)/sH; let x=u*sw, y=v*sh; x=sw-x; return {x,y} }
+
+ 	const SHOW_HAND_BALL=false; 
+ 	const lastHitAt=new WeakMap(); 
+ 	const HIT_LOCK_MS=160;
+function circleIntersectsRect(cx,cy,r, rc){ 
+ 	const nx=Math.max(rc.left, 
+ 	Math.min(cx, rc.right)); 
+ 	const ny=Math.max(rc.top, 
+ 	Math.min(cy, rc.bottom)); 
+ 	const dx=cx-nx, dy=cy-ny;    	
+ 	return (dx*dx+dy*dy)<=r*r 
+}
+
+/* ===== ระบบกันลั่น (re-arm) สำหรับโหมดกล้อง =====
+   ปัญหาเดิม: มือค้างอยู่ที่เดิม -> รอบใหม่สร้างตัวเลือก "ทับตำแหน่งมือ" -> ยิงทันทีโดยไม่ตั้งใจ
+   กติกาใหม่ (ใช้กับทุกอย่างที่แตะได้: .option และ .tap-target):
+     1) ของที่เพิ่งเกิดใหม่ = ยังไม่ arm -> ต้องเอามือ "ออกจากกรอบ" ก่อน 1 ครั้ง จึงจะยิงได้
+     2) ยิงไปแล้ว = disarm ทันที -> ต้องเอามือออกแล้วเข้าใหม่ ถึงจะยิงได้อีก (กันกดรัว)
+     3) cooldown รวม -> หลังยิงหนึ่งครั้ง เว้นช่วงสั้น ๆ ก่อนยิงชิ้นถัดไป
+   หมายเหตุ: มือมีหลายวง (ฝ่ามือ + นิ้ว) จึงรวมผลทั้งเฟรมก่อน แล้วค่อยตัดสินใจครั้งเดียว
+*/
+const armState = new WeakMap();      // element -> { armed: boolean }
+const REARM_COOLDOWN_MS = 320;       // เว้นช่วงหลังยิงหนึ่งครั้ง
+let lastFireAt = 0;
+let frameHits = null;                // Set ของ element ที่มือแตะอยู่ในเฟรมนี้
+
+function hitByCircle(center, r){
+  if (window.ended) return;
+  if (!frameHits) return;                       // เรียกนอกลูปตรวจจับ -> ไม่ทำอะไร
+  const opts = document.querySelectorAll('.option, .tap-target');
+  for (const n of opts){
+    const rc = n.getBoundingClientRect();
+    if (circleIntersectsRect(center.x, center.y, r, rc)) frameHits.add(n);
+  }
+}
+
+function processFrameHits(){
+  if (window.ended) { frameHits = null; return; }
+  const t = performance.now();
+  const opts = document.querySelectorAll('.option, .tap-target');
+
+  for (const el of opts){
+    let st = armState.get(el);
+    if (!st){                                   // ชิ้นใหม่ -> เริ่มแบบ "ยังไม่ arm"
+      st = { armed: false };
+      armState.set(el, st);
+    }
+
+    const touching = frameHits.has(el);
+
+    if (!touching){
+      st.armed = true;                          // มือออกจากกรอบแล้ว -> พร้อมยิงครั้งถัดไป
+      continue;
+    }
+    if (!st.armed) continue;                    // มือค้างอยู่ตั้งแต่ชิ้นนี้เกิด (หรือเพิ่งยิงไป) -> ไม่ยิงซ้ำ
+    if (t - lastFireAt < REARM_COOLDOWN_MS) continue;   // cooldown รวม
+
+    st.armed = false;                           // ยิงแล้ว -> ต้องเอามือออกก่อนถึงจะยิงได้อีก
+    lastFireAt = t;
+    lastHitAt.set(el, t);
+    el.click();
+  }
+  frameHits = null;
+}
+
+
+async function ensureLandmarker(){
+  if(landmarker) return landmarker;
+  const fileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
+  const opts = (delegate)=>({
+    baseOptions:{
+      modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      delegate                                   // 'GPU' เร็วกว่ามาก, 'CPU' เป็นตัวสำรอง
+    },
+    runningMode:'VIDEO', numPoses:1,
+    minPoseDetectionConfidence:.35, minPosePresenceConfidence:.35, minTrackingConfidence:.35
+  });
+  try{
+    landmarker = await PoseLandmarker.createFromOptions(fileset, opts('GPU'));
+  }catch(e){
+    console.warn('GPU delegate ไม่ได้ -> ใช้ CPU แทน', e);
+    landmarker = await PoseLandmarker.createFromOptions(fileset, opts('CPU'));
+  }
+  return landmarker;
+}
+/* ===== ตรวจจับ "ทั้งมือ" (ฝ่ามือ + นิ้ว) แทนจุดเดียวที่ข้อมือ =====
+   MediaPipe Pose ให้จุดของมือมาแล้ว: ข้อมือ(15/16) นิ้วก้อย(17/18) นิ้วชี้(19/20) นิ้วโป้ง(21/22)
+   - หาศูนย์กลางฝ่ามือ = ค่าเฉลี่ยของจุดที่มองเห็น
+   - รัศมีปรับตามขนาดมือจริง (การกระจายของนิ้ว + ความยาวแขนท่อนล่าง)
+   - ยิง hit ทั้งวงฝ่ามือ และวงเล็กที่ปลายนิ้วแต่ละนิ้ว -> แตะด้วยส่วนไหนของมือก็เลือกได้
+*/
+const HANDS = [
+  { elbow:13, wrist:15, pinky:17, index:19, thumb:21 },   // ซ้าย
+  { elbow:14, wrist:16, pinky:18, index:20, thumb:22 },   // ขวา
+];
+const VIS_MIN = 0.30;          // ความมั่นใจขั้นต่ำของจุด
+const R_MIN = 30, R_MAX = 110; // ขอบเขตรัศมีฝ่ามือ (px บนจอ)
+
+function visOK(p){ return p && ((p.visibility === undefined) || p.visibility >= VIS_MIN); }
+
+function drawHandCollider(set, lm){
+  const w = lm[set.wrist];
+  if(!visOK(w)) return null;
+
+  const wr  = mapToScreen(w.x, w.y);
+  const pts = [wr];                                    // ข้อมือ
+  for(const idx of [set.pinky, set.index, set.thumb]){ // + ปลายนิ้ว
+    const p = lm[idx];
+    if(visOK(p)) pts.push(mapToScreen(p.x, p.y));
+  }
+
+  // ศูนย์กลางฝ่ามือ = เฉลี่ยทุกจุดที่เห็น
+  let cx = 0, cy = 0;
+  for(const p of pts){ cx += p.x; cy += p.y; }
+  cx /= pts.length; cy /= pts.length;
+
+  // ขนาดมือ: การกระจายของนิ้ว + สัดส่วนจากแขนท่อนล่าง (กันมือเล็ก/ไกลกล้อง)
+  let spread = 0;
+  for(const p of pts) spread = Math.max(spread, Math.hypot(p.x - cx, p.y - cy));
+  let fore = 0;
+  const e = lm[set.elbow];
+  if(visOK(e)){
+    const el = mapToScreen(e.x, e.y);
+    fore = Math.hypot(wr.x - el.x, wr.y - el.y);
+  }
+  const r = Math.max(R_MIN, Math.min(R_MAX, spread * 1.6 + fore * 0.22 + 16));
+
+  // ถ้าเห็นแค่ข้อมือ (นิ้วหลุดเฟรม) -> ดันวงไปทางปลายแขนเล็กน้อย เหมือนพฤติกรรมเดิม
+  let center = { x: cx, y: cy };
+  if(pts.length === 1 && visOK(e)){
+    const el = mapToScreen(e.x, e.y);
+    const L  = Math.max(1, Math.hypot(wr.x - el.x, wr.y - el.y));
+    center = {
+      x: wr.x + (wr.x - el.x) / L * r * 0.6,
+      y: wr.y + (wr.y - el.y) / L * r * 0.6
+    };
+  }
+
+  if(SHOW_HAND_BALL){
+    ctx.beginPath(); ctx.arc(center.x, center.y, r, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+    for(const p of pts){
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(16, r*0.45), 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+
+  hitByCircle(center, r);                                   // ฝ่ามือ
+  const fr = Math.max(16, r * 0.45);
+  for(const p of pts) hitByCircle(p, fr);                   // ทุกนิ้ว + ข้อมือ
+
+  return center;
+}
+
+function drawPoseAndColliders(res){
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  frameHits = new Set();                 // เริ่มเก็บผลของเฟรมนี้
+  if(res?.landmarks?.length){
+    const lm = res.landmarks[0];
+    drawHandCollider(HANDS[0], lm);
+    drawHandCollider(HANDS[1], lm);
+  }
+  processFrameHits();                    // ตัดสินใจครั้งเดียวต่อเฟรม (มือหาย = ทุกชิ้นถูก re-arm)
+}
+/* ===== ลูปตรวจจับ =====
+   เดิม: เรียกโมเดลทุก requestAnimationFrame (~60 ครั้ง/วิ) ทั้งที่กล้องส่งภาพแค่ 30 ครั้ง/วิ
+         -> ประมวลผล "ภาพเดิมซ้ำ" ทิ้งไปครึ่งหนึ่ง
+   ใหม่: 1) ข้ามถ้าวิดีโอยังเป็นเฟรมเดิม (เช็ค currentTime)
+         2) จำกัดไม่เกิน ~30fps (กันจอ 120Hz ยิงถี่เกิน)
+*/
+const DETECT_FPS = 40;                       // เพดานกันจอ 120/144Hz ยิงถี่เกิน
+const DETECT_MIN_MS = 1000 / DETECT_FPS;     // ตัวคุมจริงคือ "เฟรมวิดีโอใหม่" (กล้อง 30fps)
+
+function runLoop(){
+  let lastDetectAt = 0;
+  let lastVideoTime = -1;
+
+  const step = ()=>{
+    if(!video.videoWidth){ raf = requestAnimationFrame(step); return; }
+
+    const now = performance.now();
+    const vt  = video.currentTime;
+
+    // เฟรมวิดีโอเดิม หรือยังไม่ถึงคิว -> ข้ามไปเลย (ผลตรวจล่าสุดยังใช้ได้)
+    if (vt !== lastVideoTime && (now - lastDetectAt) >= DETECT_MIN_MS){
+      lastVideoTime = vt;
+      lastDetectAt  = now;
+      try{
+        const {sX,sY,sW,sH} = coverCropRect();
+        detectCtx.drawImage(video, sX,sY,sW,sH, 0,0, detectCanvas.width, detectCanvas.height);
+        const res = landmarker.detectForVideo(detectCanvas, now);
+        drawPoseAndColliders(res);
+      }catch(e){}
+    }
+
+    raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+async function startCamera(){ await ensureLandmarker(); 
+    stream = await navigator.mediaDevices.getUserMedia({
+  video: { width: 960, height: 540, frameRate: 30, facingMode: 'user' },
+  audio: false
+});                       
+                          
+    video.srcObject=stream; await video.play().catch(()=>{}); const vw=video.videoWidth||640, vh=video.videoHeight||480; const ratio=vw/vh; detectCanvas.width=DETECT_W; detectCanvas.height=Math.round(DETECT_W/ratio); video.style.display='block'; cvs.style.display='block'; camBtn.classList.add('on'); camBtn.title='กล้อง: เปิด'; CAM_ON=true; fitCanvas(); runLoop() }
+function stopCamera(){ cancelAnimationFrame(raf); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null } try{ video.pause() }catch(e){} video.removeAttribute('srcObject'); video.style.display='none'; cvs.style.display='none'; ctx.clearRect(0,0,innerWidth,innerHeight); camBtn.classList.remove('on'); camBtn.title='กล้อง: ปิด'; CAM_ON=false; fitCanvas() }
+camBtn.addEventListener('click', async ()=>{ if(!stream){ try{ await startCamera() }catch(err){ camBtn.title='กล้อง: ไม่ได้รับอนุญาต'; camBtn.classList.remove('on'); camBtn.disabled=true } } else { stopCamera() } });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden && stream) stopCamera() });
+</script>
+
+<!-- ===== เมนู/เริ่มเกม ===== -->
+<script>
+(()=> {
+  const landing = document.getElementById('landing');
+  const startScreen = document.getElementById('startScreen');
+  const guideScreen = document.getElementById('guideScreen');
+
+  document.querySelectorAll('.levelBtn').forEach(btn=>{
+  if(btn.id==='guideBtn') return;
+  btn.addEventListener('click', ()=>{
+    const lv = Number(btn.dataset.level || 0);
+
+    window.currentLevel = lv; 
+    if (typeof ensurePreloadForLevel === 'function') {
+      ensurePreloadForLevel(lv);
+    }
+    document.body.classList.add('prestart'); 
+    landing.classList.add('hide');
+    startScreen.style.display='flex';
+
+        const startBtn    = document.getElementById('startBtn');
+        const countdownEl = document.getElementById('countdown');
+
+if (startBtn){
+  startBtn.style.display = 'inline-block';
+  startBtn.disabled = false;
+  startBtn.style.pointerEvents = 'auto';
+}
+if (countdownEl){
+  countdownEl.style.display = 'none';
+  countdownEl.textContent = '3';
+}
+
+   document.getElementById('countdown').style.display='none';
+   const st = document.getElementById('startTitle');
+
+function getMissionTitle(lv){
+  switch (lv) {
+    case 1: return 'เลือกรูปภาพให้ตรงกับคำศัพท์';
+    case 2: return 'เลือกรูปภาพให้ตรงกับคำศัพท์';
+    case 3: return 'เลือกรูปภาพให้ตรงกับคำศัพท์';
+    default: return 'เลือกรูปภาพให้ตรงกับคำศัพท์';
+  }
+}
+    st.textContent = getMissionTitle(lv);
+  });
+});
+
+  document.getElementById('guideBtn')?.addEventListener('click', ()=>{ landing.classList.add('hide'); guideScreen.style.display='flex' });
+  document.getElementById('guideBack')?.addEventListener('click', ()=>{ guideScreen.style.display='none'; landing.classList.remove('hide') });
+})();
+</script>
+</body>
+</html>
+
+
+
+
+
+
